@@ -1,134 +1,476 @@
 /**
- * क्लिनिक booking bridge — Google Apps Script
- * ------------------------------------------------------------
- * यह script डॉक्टर के Google account से चलता है:
- *   • Calendar से खाली/भरे समय पढ़ता है
- *   • booking पर Calendar event बनाता है
- *   • मरीज़ और admin को confirmation मेल भेजता है
+ * क्लिनिक booking bridge — v4 (hardened)
+ * Google Apps Script. हर doctor का अपना calendar, अपना link, अपना PIN.
  *
- * सेटअप: script.google.com → नया project → यह पूरा code paste → Save
- *        Deploy → New deployment → Web app
- *        Execute as: Me  |  Who has access: Anyone
- *        Deploy → Authorize (एक बार Allow) → /exec वाला URL copy
+ * क्या बदला v3 से:
+ *  - कोई भी public call calendar ID नहीं भेजता. Doctor सिर्फ़ उसके "code" से पहचाना जाता है,
+ *    और कौन-सा calendar है यह script के अंदर से तय होता है.
+ *  - busy call सिर्फ़ खाली/व्यस्त समय लौटाता है — event का नाम, मरीज़ का नाम, ईमेल, description कुछ नहीं.
+ *  - booking का event, उसका title/description और मेल — सब script खुद बनाता है. फ़ोन से आया
+ *    कोई title/description/HTML मेल नहीं माना जाता.
+ *  - मरीज़ की लिस्ट, cancel, move, block — सब पर PIN, और PIN यहीं जाँचा जाता है (फ़ोन पर नहीं).
+ *  - PIN का सिर्फ़ hash रखा जाता है, और ग़लत PIN की कोशिशों पर लॉक लगता है.
+ *
+ * SETUP (एक बार, google-setup.txt में पूरा लिखा है):
+ *  1. नीचे ADMIN_KEY की लाइन में अपना लंबा key डालें (यही key setup screen में डालनी है).
+ *  2. Project Settings → Time zone: Asia/Kolkata.
+ *  3. Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone.
+ *  4. मिला हुआ /exec URL ऐप के setup में डालें, फिर "Doctor links" से हर doctor का link/QR निकालें.
  */
 
-/* कौन सा calendar? 'primary' = डॉक्टर का main calendar.
-   अलग calendar चाहिए तो उसकी ID डालें (जैसे 'abc123@group.calendar.google.com'). */
-var CALENDAR_ID = 'primary';
+var VERSION = 'v4';
 
-function doGet() {
-  return json(publicInfo());
+/* ===== यह लाइन बदलें — कोई लंबा, गुप्त शब्द ===== */
+var ADMIN_KEY = 'BADLO-YE-KEY-1234567890';
+
+/* एक doctor एक दिन में इतनी booking से ज़्यादा नहीं (spam रोकने के लिए) */
+var MAX_BOOKINGS_PER_DAY = 40;
+/* ग़लत PIN की इतनी कोशिशों के बाद उतने मिनट का लॉक */
+var PIN_MAX_FAILS = 10;
+var PIN_LOCK_MINUTES = 15;
+
+var PROPS = PropertiesService.getScriptProperties();
+
+/* ---------------- storage ---------------- */
+function roster_() {
+  var o = null;
+  try { o = JSON.parse(PROPS.getProperty('ROSTER') || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') o = {};
+  if (!Array.isArray(o.docs)) o.docs = [];
+  if (!o.clinic) o.clinic = '';
+  if (!o.tz) o.tz = 'Asia/Kolkata';
+  if (!o.daysAhead) o.daysAhead = 7;
+  if (!o.adminEmail) o.adminEmail = '';
+  return o;
+}
+function saveRoster_(o) { PROPS.setProperty('ROSTER', JSON.stringify(o)); }
+
+function docByCode_(code) {
+  var r = roster_(), c = String(code || '').trim().toLowerCase();
+  for (var i = 0; i < r.docs.length; i++) if (String(r.docs[i].code).toLowerCase() === c) return r.docs[i];
+  return null;
+}
+function publicDoc_(d) {
+  return {
+    code: d.code, name: d.name, clinic: d.clinic,
+    slotMinutes: Number(d.slotMinutes) || 20,
+    windows: (d.windows || []).map(function (w) { return { from: w.from, to: w.to }; })
+  };
+}
+function calOf_(d) {
+  var cal = CalendarApp.getCalendarById(d.calendarId);
+  if (!cal) throw new Error('CALENDAR_NOT_FOUND');
+  return cal;
+}
+
+/* ---------------- helpers ---------------- */
+function pad2_(n) { return (n < 10 ? '0' : '') + n; }
+function hhmm_(d) { return pad2_(d.getHours()) + ':' + pad2_(d.getMinutes()); }
+function dayStart_(iso) {
+  var p = String(iso).split('-');
+  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0);
+}
+function atMin_(iso, minutes) {
+  var d = dayStart_(iso);
+  d.setMinutes(minutes);
+  return d;
+}
+function minOf_(t) {
+  var p = String(t || '0:0').split(':');
+  return Number(p[0]) * 60 + Number(p[1] || 0);
+}
+function todayISO_() {
+  var n = new Date();
+  return n.getFullYear() + '-' + pad2_(n.getMonth() + 1) + '-' + pad2_(n.getDate());
+}
+function addDaysISO_(iso, n) {
+  var d = dayStart_(iso);
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + pad2_(d.getMonth() + 1) + '-' + pad2_(d.getDate());
+}
+function prettyDate_(iso) {
+  var M = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितम्बर', 'अक्टूबर', 'नवम्बर', 'दिसम्बर'];
+  var p = String(iso).split('-');
+  return Number(p[2]) + ' ' + M[Number(p[1]) - 1];
+}
+function digits_(s) { return String(s || '').replace(/[^0-9]/g, ''); }
+function esc_(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function shortName_(s) { return String(s || '').split('(')[0].trim(); }
+
+/* ---------------- PIN ---------------- */
+function salt_() {
+  var s = PROPS.getProperty('PIN_SALT');
+  if (!s) { s = Utilities.getUuid(); PROPS.setProperty('PIN_SALT', s); }
+  return s;
+}
+function pinHash_(code, pin) {
+  var raw = String(code) + '|' + String(pin) + '|' + salt_();
+  var dig = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
+  return dig.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+function pinState_(code) {
+  var raw = PROPS.getProperty('PINFAIL_' + code);
+  if (!raw) return { fails: 0, until: 0 };
+  try { return JSON.parse(raw); } catch (e) { return { fails: 0, until: 0 }; }
+}
+function pinStateSet_(code, st) { PROPS.setProperty('PINFAIL_' + code, JSON.stringify(st)); }
+
+function checkPin_(d, pin) {
+  var st = pinState_(d.code);
+  if (st.until && Date.now() < st.until) {
+    var mins = Math.ceil((st.until - Date.now()) / 60000);
+    throw new Error('PIN_LOCKED:' + mins);
+  }
+  if (!d.pinHash) throw new Error('PIN_NOT_SET');
+  if (pinHash_(d.code, pin) !== d.pinHash) {
+    st.fails = (st.fails || 0) + 1;
+    if (st.fails >= PIN_MAX_FAILS) { st.fails = 0; st.until = Date.now() + PIN_LOCK_MINUTES * 60000; }
+    pinStateSet_(d.code, st);
+    throw new Error('PIN_WRONG');
+  }
+  pinStateSet_(d.code, { fails: 0, until: 0 });
+  return true;
+}
+
+/* ---------------- slots ---------------- */
+function busyRanges_(d, iso) {
+  var cal = calOf_(d);
+  var from = atMin_(iso, 0), to = atMin_(iso, 24 * 60 - 1);
+  var evs = cal.getEvents(from, to);
+  var out = [];
+  for (var i = 0; i < evs.length; i++) {
+    var s = evs[i].getStartTime(), e = evs[i].getEndTime();
+    if (evs[i].isAllDayEvent && evs[i].isAllDayEvent()) { out.push({ s: '00:00', e: '23:59' }); continue; }
+    var sISO = s.getFullYear() + '-' + pad2_(s.getMonth() + 1) + '-' + pad2_(s.getDate());
+    var eISO = e.getFullYear() + '-' + pad2_(e.getMonth() + 1) + '-' + pad2_(e.getDate());
+    if (sISO < iso && eISO > iso) { out.push({ s: '00:00', e: '23:59' }); continue; }
+    var sMin = sISO === iso ? s.getHours() * 60 + s.getMinutes() : 0;
+    var eMin = eISO === iso ? e.getHours() * 60 + e.getMinutes() : 24 * 60;
+    if (eMin > sMin) out.push({ s: hhmm_(atMin_(iso, sMin)), e: hhmm_(atMin_(iso, eMin)) });
+  }
+  return out;
+}
+function isFree_(d, iso, startMin, endMin) {
+  var busy = busyRanges_(d, iso);
+  for (var i = 0; i < busy.length; i++) {
+    var bs = minOf_(busy[i].s), be = minOf_(busy[i].e);
+    if (startMin < be && endMin > bs) return false;
+  }
+  return true;
+}
+function slotInHours_(d, startMin, slotMinutes) {
+  var wins = d.windows || [];
+  for (var i = 0; i < wins.length; i++) {
+    var wf = minOf_(wins[i].from), wt = minOf_(wins[i].to);
+    if (startMin >= wf && startMin + slotMinutes <= wt && (startMin - wf) % slotMinutes === 0) return true;
+  }
+  return false;
+}
+
+/* ---------------- मेल ---------------- */
+function mailShell_(title, bodyHtml) {
+  return '<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;color:#12211f">' +
+    '<div style="font-size:15px;font-weight:600;margin:0 0 12px">' + esc_(title) + '</div>' + bodyHtml +
+    '<div style="margin-top:16px;font-size:11px;color:#6b7570">यह मेल क्लिनिक booking app से भेजा गया है.</div></div>';
+}
+function mailRows_(pairs) {
+  var rows = pairs.map(function (p) {
+    return '<tr><td style="padding:6px 12px 6px 0;color:#5c6166;font-size:13px">' + esc_(p[0]) + '</td>' +
+      '<td style="padding:6px 0;font-size:14px;font-weight:600">' + esc_(p[1]) + '</td></tr>';
+  }).join('');
+  return '<table style="border-collapse:collapse;margin:8px 0 0">' + rows + '</table>';
+}
+function sendMail_(d, to, subject, html, clinic) {
+  if (!to) return { to: '', ok: false, skipped: true };
+  try {
+    var opts = { to: to, subject: subject, htmlBody: html, name: shortName_(clinic || d.clinic) };
+    if (d.email) opts.replyTo = d.email;
+    MailApp.sendEmail(opts);
+    return { to: to, ok: true };
+  } catch (err) {
+    return { to: to, ok: false, error: String(err && err.message || err) };
+  }
+}
+function bookMails_(d, r, iso, time, endTime, patient) {
+  var clinic = shortName_(d.clinic), docName = shortName_(d.name);
+  var dateText = prettyDate_(iso);
+  var out = [];
+  if (patient.email) {
+    out.push({
+      to: patient.email,
+      subject: 'Appointment पक्का — ' + dateText + ' ' + time + ' — ' + clinic,
+      html: mailShell_('आपका appointment पक्का है',
+        '<p style="margin:0 0 10px;font-size:14px">नमस्ते <b>' + esc_(shortName_(patient.name)) + '</b> जी,</p>' +
+        '<p style="margin:0 0 6px;font-size:14px">आपका appointment इस समय पक्का हो गया है:</p>' +
+        mailRows_([['तारीख़ (Date)', dateText], ['समय (Time)', time + '–' + endTime], ['डॉक्टर (Doctor)', docName], ['क्लिनिक (Clinic)', clinic]]) +
+        '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">' + esc_(r.patientNote || '') + '</p>')
+    });
+  }
+  if (r.adminEmail) {
+    out.push({
+      to: r.adminEmail,
+      subject: 'नई booking — ' + shortName_(patient.name) + ' · ' + dateText + ' ' + time + ' · ' + docName,
+      html: mailShell_('नई booking आई है',
+        mailRows_([['मरीज़ (Patient)', patient.name], ['फ़ोन (Phone)', patient.phone],
+          ['ईमेल (Email)', patient.email || '—'], ['कारण (Reason)', patient.note || '—'],
+          ['तारीख़ (Date)', dateText], ['समय (Time)', time + '–' + endTime], ['डॉक्टर (Doctor)', docName]]))
+    });
+  }
+  return out;
+}
+
+/* ---------------- events ---------------- */
+function eventOut_(ev) {
+  return {
+    id: ev.getId(),
+    title: ev.getTitle(),
+    description: ev.getDescription() || '',
+    start: ev.getStartTime().toISOString(),
+    end: ev.getEndTime().toISOString(),
+    allDay: !!(ev.isAllDayEvent && ev.isAllDayEvent())
+  };
+}
+function metaOf_(desc) {
+  var m = String(desc || '').match(/\[\[clinic\]\](\{[\s\S]*\})/);
+  if (!m) return null;
+  try { return JSON.parse(m[1]); } catch (e) { return null; }
+}
+
+/* ---------------- routes ---------------- */
+function route_(req) {
+  var action = String(req.action || '');
+
+  if (action === 'ping') {
+    var r0 = roster_();
+    return { ok: true, version: VERSION, clinic: r0.clinic, tz: r0.tz, doctors: r0.docs.length };
+  }
+
+  if (action === 'saveDocs') {
+    if (String(req.adminKey || '') !== ADMIN_KEY) throw new Error('ADMIN_KEY_WRONG');
+    var r = roster_();
+    r.clinic = String(req.clinic || '').slice(0, 80);
+    r.adminEmail = String(req.adminEmail || '').slice(0, 120);
+    r.tz = 'Asia/Kolkata';
+    r.daysAhead = Math.max(1, Math.min(30, Number(req.daysAhead) || 7));
+    var docs = [];
+    var seen = {};
+    (req.docs || []).forEach(function (d) {
+      var code = String(d.code || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
+      if (!code || seen[code]) return;
+      seen[code] = true;
+      var doc = {
+        code: code,
+        name: String(d.name || '').slice(0, 60),
+        clinic: String(d.clinic || r.clinic).slice(0, 60),
+        calendarId: String(d.calendarId || 'primary').slice(0, 200),
+        email: String(d.email || '').slice(0, 120),
+        slotMinutes: Math.max(5, Math.min(120, Number(d.slotMinutes) || 20)),
+        windows: (d.windows || []).map(function (w) {
+          return { from: String(w.from || '09:00').slice(0, 5), to: String(w.to || '12:00').slice(0, 5) };
+        })
+      };
+      var old = docByCode_(code);
+      if (d.pin) {
+        if (!/^[0-9]{4,6}$/.test(String(d.pin))) throw new Error('PIN_BAD_FORMAT');
+        doc.pinHash = pinHash_(code, String(d.pin));
+      } else if (old && old.pinHash) {
+        doc.pinHash = old.pinHash;
+      }
+      docs.push(doc);
+    });
+    r.docs = docs;
+    saveRoster_(r);
+    return { ok: true, version: VERSION, codes: docs.map(function (d) { return d.code; }) };
+  }
+
+  if (action === 'roster') {
+    if (String(req.adminKey || '') !== ADMIN_KEY) throw new Error('ADMIN_KEY_WRONG');
+    var rr = roster_();
+    return {
+      ok: true, clinic: rr.clinic, adminEmail: rr.adminEmail, daysAhead: rr.daysAhead,
+      docs: rr.docs.map(function (d) {
+        return { code: d.code, name: d.name, clinic: d.clinic, calendarId: d.calendarId, email: d.email, slotMinutes: d.slotMinutes, windows: d.windows, hasPin: !!d.pinHash };
+      })
+    };
+  }
+
+  /* ---- public: doctor का सार्वजनिक परिचय ---- */
+  if (action === 'doc') {
+    var d1 = docByCode_(req.code);
+    if (!d1) throw new Error('NO_DOCTOR');
+    var rr1 = roster_();
+    return { ok: true, version: VERSION, tz: rr1.tz, daysAhead: rr1.daysAhead, doctor: publicDoc_(d1), clinic: rr1.clinic };
+  }
+
+  /* ---- public: सिर्फ़ व्यस्त समय ---- */
+  if (action === 'slots') {
+    var d2 = docByCode_(req.code);
+    if (!d2) throw new Error('NO_DOCTOR');
+    var iso = String(req.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new Error('BAD_DATE');
+    return {
+      ok: true, date: iso, busy: busyRanges_(d2, iso),
+      doctor: publicDoc_(d2), tz: roster_().tz, daysAhead: roster_().daysAhead
+    };
+  }
+
+  /* ---- public: booking ---- */
+  if (action === 'book') {
+    var d3 = docByCode_(req.code);
+    if (!d3) throw new Error('NO_DOCTOR');
+    var date = String(req.date || ''), time = String(req.time || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('BAD_DATE');
+    if (!/^\d{2}:\d{2}$/.test(time)) throw new Error('BAD_TIME');
+    var rr3 = roster_();
+    var today = todayISO_();
+    var last = addDaysISO_(today, rr3.daysAhead);
+    if (date < today || date > last) throw new Error('DATE_OUT_OF_RANGE');
+    var patient = {
+      name: String(req.name || '').trim().slice(0, 60),
+      phone: digits_(req.phone).slice(0, 10),
+      email: String(req.email || '').trim().slice(0, 120),
+      note: String(req.note || '').trim().slice(0, 200)
+    };
+    if (patient.name.length < 2) throw new Error('NAME_REQUIRED');
+    if (patient.phone.length !== 10) throw new Error('PHONE_REQUIRED');
+    if (patient.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(patient.email)) throw new Error('EMAIL_BAD');
+    var startMin = minOf_(time);
+    var slot = Number(d3.slotMinutes) || 20;
+    if (!slotInHours_(d3, startMin, slot)) throw new Error('SLOT_OUTSIDE_HOURS');
+
+    /* spam रोकें: एक doctor, एक दिन */
+    var ckey = 'BOOK_' + d3.code + '_' + date;
+    var used = Number(PROPS.getProperty(ckey) || '0');
+    if (used >= MAX_BOOKINGS_PER_DAY) throw new Error('DAY_FULL');
+
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    var ev = null;
+    try {
+      if (!isFree_(d3, date, startMin, startMin + slot)) throw new Error('SLOT_TAKEN');
+      var cal = calOf_(d3);
+      var title = 'Appointment — ' + shortName_(patient.name) + ' (' + patient.phone + ')';
+      var desc = 'डॉक्टर: ' + shortName_(d3.name) +
+        '\nमरीज़: ' + patient.name + '\nफ़ोन: ' + patient.phone +
+        (patient.email ? '\nईमेल: ' + patient.email : '') +
+        (patient.note ? '\nकारण: ' + patient.note : '') +
+        '\n\nक्लिनिक booking app से बना.' +
+        '\n[[clinic]]' + JSON.stringify({
+          name: patient.name, phone: patient.phone, email: patient.email, reason: patient.note,
+          slot: slot, doctor: shortName_(d3.name)
+        });
+      ev = cal.createEvent(title, atMin_(date, startMin), atMin_(date, startMin + slot), { description: desc });
+    } finally {
+      try { lock.releaseLock(); } catch (e) { /* ignore */ }
+    }
+    PROPS.setProperty(ckey, String(used + 1));
+
+    var endTime = hhmm_(atMin_(date, startMin + slot));
+    var mails = bookMails_(d3, { adminEmail: rr3.adminEmail, patientNote: patient.note }, date, time, endTime, patient);
+    var sent = mails.map(function (m) { return sendMail_(d3, m.to, m.subject, m.html, d3.clinic); });
+
+    return {
+      ok: true, id: ev.getId(), date: date, time: time, endTime: endTime,
+      doctor: publicDoc_(d3), mails: sent
+    };
+  }
+
+  /* ---- PIN वाले काम ---- */
+  var needPin = ['panel', 'cancel', 'move', 'block', 'unblock'];
+  if (needPin.indexOf(action) >= 0) {
+    var d4 = docByCode_(req.code);
+    if (!d4) throw new Error('NO_DOCTOR');
+    checkPin_(d4, String(req.pin || ''));
+
+    if (action === 'panel') {
+      var cal4 = calOf_(d4);
+      var fromISO = String(req.fromISO || (todayISO_() + 'T00:00:00+05:30'));
+      var toISO = String(req.toISO || (todayISO_() + 'T23:59:59+05:30'));
+      var evs = cal4.getEvents(new Date(fromISO), new Date(toISO));
+      return { ok: true, events: evs.map(eventOut_), doctor: publicDoc_(d4) };
+    }
+    if (action === 'cancel') {
+      var calC = calOf_(d4);
+      var evC = calC.getEventById(String(req.eventId || ''));
+      if (!evC) throw new Error('EVENT_NOT_FOUND');
+      var metaC = metaOf_(evC.getDescription());
+      var stC = evC.getStartTime();
+      var dateC = stC.getFullYear() + '-' + pad2_(stC.getMonth() + 1) + '-' + pad2_(stC.getDate());
+      var timeC = hhmm_(stC);
+      evC.deleteEvent();
+      var sentC = [];
+      if (metaC && metaC.email) {
+        var htmlC = mailShell_('आपका appointment रद्द हुआ',
+          '<p style="margin:0 0 10px;font-size:14px">नमस्ते <b>' + esc_(shortName_(metaC.name)) + '</b> जी,</p>' +
+          '<p style="margin:0 0 6px;font-size:14px">आपका ' + prettyDate_(dateC) + ' ' + timeC + ' बजे का appointment रद्द कर दिया गया है.</p>' +
+          mailRows_([['तारीख़ (Date)', prettyDate_(dateC)], ['समय (Time)', timeC + ' बजे'], ['क्लिनिक (Clinic)', shortName_(d4.clinic)]]) +
+          '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">नया समय लेने के लिए ऐप से दोबारा बुक करें या क्लिनिक को बताएँ.</p>');
+        sentC.push(sendMail_(d4, metaC.email, 'Appointment रद्द — ' + prettyDate_(dateC) + ' ' + timeC + ' — ' + shortName_(d4.clinic), htmlC, d4.clinic));
+      }
+      return { ok: true, mails: sentC };
+    }
+    if (action === 'move') {
+      var calM = calOf_(d4);
+      var evM = calM.getEventById(String(req.eventId || ''));
+      if (!evM) throw new Error('EVENT_NOT_FOUND');
+      var metaM = metaOf_(evM.getDescription());
+      var dateM = String(req.date || '');
+      var timeM = String(req.time || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateM) || !/^\d{2}:\d{2}$/.test(timeM)) throw new Error('BAD_DATE');
+      var startM = minOf_(timeM), slotM = Number(d4.slotMinutes) || 20;
+      if (!slotInHours_(d4, startM, slotM)) throw new Error('SLOT_OUTSIDE_HOURS');
+      if (!isFree_(d4, dateM, startM, startM + slotM)) throw new Error('SLOT_TAKEN');
+      evM.setTime(atMin_(dateM, startM), atMin_(dateM, startM + slotM));
+      var endM = hhmm_(atMin_(dateM, startM + slotM));
+      var sentM = [];
+      if (metaM && metaM.email) {
+        var htmlM = mailShell_('आपका appointment नए समय पर है',
+          '<p style="margin:0 0 10px;font-size:14px">नमस्ते <b>' + esc_(shortName_(metaM.name)) + '</b> जी,</p>' +
+          '<p style="margin:0 0 6px;font-size:14px">आपका appointment नए समय पर कर दिया गया है:</p>' +
+          mailRows_([['तारीख़ (Date)', prettyDate_(dateM)], ['समय (Time)', timeM + '–' + endM], ['क्लिनिक (Clinic)', shortName_(d4.clinic)]]) +
+          '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">नया समय ठीक न लगे तो क्लिनिक को बताएँ.</p>');
+        sentM.push(sendMail_(d4, metaM.email, 'नया समय — ' + prettyDate_(dateM) + ' ' + timeM + ' — ' + shortName_(d4.clinic), htmlM, d4.clinic));
+      }
+      return { ok: true, date: dateM, time: timeM, endTime: endM, mails: sentM };
+    }
+    if (action === 'block') {
+      var calB = calOf_(d4);
+      var dateB = String(req.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateB)) throw new Error('BAD_DATE');
+      var kindB = String(req.kind || 'block').slice(0, 40);
+      var fromB = req.allDay ? 0 : minOf_(req.from);
+      var toB = req.allDay ? 24 * 60 - 1 : minOf_(req.to);
+      if (toB <= fromB) throw new Error('BAD_TIME');
+      var evB = calB.createEvent('Blocked — ' + kindB, atMin_(dateB, fromB), atMin_(dateB, toB), { description: '[[block]]' + kindB });
+      return { ok: true, id: evB.getId() };
+    }
+    if (action === 'unblock') {
+      var calU = calOf_(d4);
+      var evU = calU.getEventById(String(req.eventId || ''));
+      if (!evU) throw new Error('EVENT_NOT_FOUND');
+      evU.deleteEvent();
+      return { ok: true };
+    }
+  }
+
+  throw new Error('UNKNOWN_ACTION');
 }
 
 function doPost(e) {
   var out;
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    var a = req.action;
-    if (a === 'ping') out = publicInfo();
-    else if (a === 'slots') out = slotsFor(req);
-    else if (a === 'day') out = dayFor(req);
-    else if (a === 'book') out = book(req);
-    else out = { ok: false, error: 'unknown_action' };
+    out = route_(req);
   } catch (err) {
-    out = { ok: false, error: String(err) };
+    var msg = String((err && err.message) || err);
+    var code = msg.indexOf(':') > 0 ? msg.split(':')[0] : msg;
+    out = { ok: false, error: code, detail: msg };
   }
-  return json(out);
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
-
-function json(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
+function doGet() {
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, version: VERSION, hint: 'POST only' }))
     .setMimeType(ContentService.MimeType.JSON);
-}
-
-function cal() {
-  return CALENDAR_ID === 'primary'
-    ? CalendarApp.getDefaultCalendar()
-    : CalendarApp.getCalendarById(CALENDAR_ID);
-}
-
-function publicInfo() {
-  var c = cal();
-  return {
-    ok: true,
-    app: 'clinic-bridge',
-    v: 2,
-    email: Session.getEffectiveUser().getEmail(),
-    calendar: c ? c.getName() : '(calendar not found)',
-    tz: c ? c.getTimeZone() : ''
-  };
-}
-
-function dayStart(iso) {
-  var p = String(iso).split('-');
-  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
-}
-
-function slotsFor(req) {
-  var c = cal();
-  if (!c) return { ok: false, error: 'NO_CALENDAR' };
-  var s = dayStart(req.date);
-  var e = new Date(s.getTime() + 24 * 3600 * 1000);
-  var busy = c.getEvents(s, e).map(function (ev) {
-    return {
-      start: ev.getStartTime().toISOString(),
-      end: ev.getEndTime().toISOString(),
-      allDay: ev.isAllDayEvent(),
-      title: ev.getTitle()
-    };
-  });
-  return { ok: true, date: req.date, calendar: c.getName(), busy: busy };
-}
-
-function dayFor(req) {
-  var c = cal();
-  if (!c) return { ok: false, error: 'NO_CALENDAR' };
-  var s = dayStart(req.date);
-  var e = new Date(s.getTime() + 24 * 3600 * 1000);
-  var evs = c.getEvents(s, e).map(function (ev) {
-    return {
-      id: ev.getId(),
-      title: ev.getTitle(),
-      start: ev.getStartTime().toISOString(),
-      end: ev.getEndTime().toISOString(),
-      description: ev.getDescription() || '',
-      allDay: ev.isAllDayEvent()
-    };
-  });
-  return { ok: true, date: req.date, events: evs };
-}
-
-function book(req) {
-  var c = cal();
-  if (!c) return { ok: false, error: 'NO_CALENDAR' };
-  var start = new Date(req.startISO);
-  var end = new Date(req.endISO);
-
-  /* वही समय पहले से भरा है? तो दोबारा booking न हो. */
-  var clash = c.getEvents(start, end).filter(function (ev) {
-    return !ev.isAllDayEvent() && ev.getStartTime() < end && start < ev.getEndTime();
-  });
-  if (clash.length) return { ok: false, error: 'SLOT_TAKEN' };
-
-  var opts = { description: req.description || '', sendInvites: false };
-  if (req.guestEmail) opts.guests = req.guestEmail;
-  var ev = c.createEvent(req.title || 'Appointment', start, end, opts);
-
-  var sent = [];
-  (req.mails || []).forEach(function (m) {
-    if (!m || !m.to) return;
-    try {
-      MailApp.sendEmail({
-        to: m.to,
-        subject: m.subject,
-        htmlBody: m.html,
-        name: m.fromName || 'Clinic'
-      });
-      sent.push({ to: m.to, ok: true });
-    } catch (err) {
-      sent.push({ to: m.to, ok: false, error: String(err) });
-    }
-  });
-
-  return { ok: true, eventId: ev.getId(), mails: sent };
 }

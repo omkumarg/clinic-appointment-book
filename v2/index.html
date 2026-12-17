@@ -339,6 +339,61 @@ button{cursor:pointer}
 
 @media (prefers-reduced-motion:reduce){.skeleton,.done-mark{animation:none}}
 </style>
+<style>
+/* ---------- v4: doctor links, QR, print cards ---------- */
+.links-note{font-size:13px;line-height:1.5;color:#6b7570;margin:0 0 14px}
+.link-card{border:1px solid rgba(11,31,28,.12);border-radius:16px;padding:14px;margin:0 0 14px;background:#fff}
+.link-head{margin-bottom:10px}
+.link-name{font-weight:600;font-size:16px;color:#0b1f1c;letter-spacing:-.01em}
+.link-clinic{font-size:12px;color:#6b7570;margin-top:2px}
+.qr-block{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:12px;margin-bottom:10px}
+.qr-block.is-patient{background:#f2f7f4}
+.qr-block.is-staff{background:#0b1f1c;color:#faf7f1}
+.qr-block.is-staff .qr-sub,.qr-block.is-staff .qr-url{color:#a9bdb6}
+.qr-img{flex:0 0 auto;background:#fff;border-radius:8px;padding:6px;line-height:0}
+.qr-info{flex:1 1 auto;min-width:0}
+.qr-title{font-weight:600;font-size:13px;margin-bottom:2px}
+.qr-sub{font-size:11px;color:#6b7570;margin-bottom:6px}
+.qr-url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;line-height:1.45;word-break:break-all;color:#3c4a46;margin-bottom:8px}
+.qr-acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn-print{width:100%;margin-top:4px}
+body.link-mode #settingsBtn{display:none}
+#linkError[hidden]{display:none!important}
+.link-error{position:fixed;inset:0;background:#faf7f1;z-index:999;display:flex;align-items:center;justify-content:center;padding:28px}
+.le-card{max-width:340px;text-align:center}
+.le-title{font-size:20px;font-weight:600;margin:0 0 8px;color:#0b1f1c}
+.le-text{font-size:14px;line-height:1.5;color:#4a5a55;margin:0 0 10px}
+.le-hint{font-size:12px;line-height:1.5;color:#6b7570;margin:0 0 18px}
+
+/* ---------- print cards (A6, दो प्रति A4) ---------- */
+#printView{display:none}
+body.printing #printView{display:block;position:fixed;inset:0;z-index:9999;background:#fff;padding:8mm;overflow:auto}
+body.printing .app,body.printing .nav,body.printing .topbar,body.printing .sheet,
+body.printing .backdrop,body.printing .toast,body.printing #linkError{display:none!important}
+.pcards{display:flex;gap:6mm;flex-wrap:wrap;justify-content:center}
+.pcard{width:92mm;height:130mm;box-sizing:border-box;padding:9mm 8mm 7mm;border-radius:2mm;display:flex;flex-direction:column;font-family:inherit;overflow:hidden}
+.pcard-patient{background:#faf7f1;color:#0b1f1c;border:.35mm solid #0b1f1c}
+.pcard-staff{background:#0b1f1c;color:#faf7f1;border:.35mm solid #0b1f1c}
+.pc-kicker{font-size:2.7mm;letter-spacing:0;color:#0f6f60;margin-bottom:4.5mm;font-weight:600}
+.pcard-staff .pc-kicker{color:#8fd3c4}
+.pc-clinic{font-size:6.2mm;line-height:1.16;font-weight:600;letter-spacing:-.015em}
+.pc-doc{font-size:3.3mm;color:#6b7570;margin-top:1.8mm;letter-spacing:.01em}
+.pcard-staff .pc-doc{color:#a9bdb6}
+.pc-rule{height:.3mm;background:#0b1f1c;opacity:.16;margin-top:5mm}
+.pc-qrbox{margin:5mm auto 4mm;padding:3.5mm;background:#fff;border-radius:2mm;width:52mm;height:52mm;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.pc-qrbox svg{width:100%;height:100%;display:block}
+.pcard-staff .pc-qrbox{width:48mm;height:48mm;margin-top:6mm}
+.pc-line{font-size:3.1mm;line-height:1.5;text-align:center;color:#0b1f1c;max-width:62mm;margin:0 auto}
+.pcard-staff .pc-line{color:#faf7f1}
+.pc-foot{margin-top:auto;display:flex;justify-content:space-between;gap:4mm;font-size:2.6mm;letter-spacing:0;color:#6b7570;border-top:.3mm solid rgba(11,31,28,.14);padding-top:3mm}
+.pcard-staff .pc-foot{color:#a9bdb6;border-top-color:rgba(250,247,241,.2)}
+@media print{
+  @page{size:A4;margin:6mm}
+  body.printing #printView{position:static;padding:0;background:#fff;overflow:visible}
+  .pcards{gap:5mm;justify-content:flex-start}
+  .pcard{break-inside:avoid}
+}
+</style>
 </head>
 <body>
 <div class="app">
@@ -519,6 +574,16 @@ button{cursor:pointer}
         </div>
       </div>
 
+      <div class="setup-block">
+        <h3>4. हर डॉक्टर का link और QR</h3>
+        <p>Doctor का अपना link और QR — मरीज़ स्कैन करे तो सीधे उसी डॉक्टर की booking खुलेगी.</p>
+        <div class="field" style="margin:0 0 8px">
+          <label for="sAdminKey">Admin key (bridge code में डाली हुई key)</label>
+          <input id="sAdminKey" type="password" autocomplete="off" placeholder="bridge में ADMIN_KEY">
+        </div>
+        <button class="btn-sm" id="openLinksBtn" type="button">लिंक और QR (Doctor links)</button>
+      </div>
+
       <datalist id="calList"></datalist>
 
       <p class="footnote" style="margin:4px 0 8px">सेटअप इस फ़ोन में ही सेव होता है. (Setup is saved on this device.)</p>
@@ -680,9 +745,326 @@ button{cursor:pointer}
   </div>
 </section>
 
+<section class="sheet sheet-tall" id="linksSheet" role="dialog" aria-modal="true" aria-labelledby="linksTitle">
+  <div class="sheet-inner">
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="linksTitle">डॉक्टर के लिंक और QR</h2>
+      <button class="icon-btn" type="button" data-close aria-label="बंद करें (Close)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div id="linksList"></div>
+    </div>
+  </div>
+</section>
+
+<section id="linkError" class="link-error" hidden>
+  <div class="le-card">
+    <div class="le-title">यह लिंक नहीं खुल पाया</div>
+    <p class="le-text" id="linkErrorText"></p>
+    <p class="le-hint">क्लिनिक से नया QR लें, या थोड़ी देर बाद फिर कोशिश करें.</p>
+    <button class="btn-primary" type="button" onclick="location.reload()">फिर कोशिश करें</button>
+  </div>
+</section>
+
+<div id="printView" aria-hidden="true"></div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+/* छोटा QR encoder — byte mode, ECC level M, versions 1-15. कोई library नहीं. */
+(function (root) {
+  'use strict';
+  var ECC = {
+    1:  [10, [[1, 16]]],
+    2:  [16, [[1, 28]]],
+    3:  [26, [[1, 44]]],
+    4:  [18, [[2, 32]]],
+    5:  [24, [[2, 43]]],
+    6:  [16, [[4, 27]]],
+    7:  [18, [[4, 31]]],
+    8:  [22, [[2, 38], [2, 39]]],
+    9:  [22, [[3, 36], [2, 37]]],
+    10: [26, [[4, 43], [1, 44]]],
+    11: [30, [[1, 50], [4, 51]]],
+    12: [24, [[6, 36], [2, 37]]],
+    13: [22, [[8, 37], [1, 38]]],
+    14: [24, [[4, 40], [5, 41]]],
+    15: [24, [[5, 41], [5, 42]]]
+  };
+  var ALIGN = {
+    1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34],
+    7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50],
+    11: [6, 30, 54], 12: [6, 32, 58], 13: [6, 34, 62], 14: [6, 26, 46, 66],
+    15: [6, 26, 48, 70]
+  };
+
+  var EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  (function () {
+    var x = 1, i;
+    for (i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+    for (i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  })();
+  function gmul(a, b) { return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]; }
+
+  function rsGen(n) {
+    var g = [1], i, j;
+    for (i = 0; i < n; i++) {
+      var ng = [];
+      for (j = 0; j <= g.length; j++) ng.push(0);
+      for (j = 0; j < g.length; j++) {
+        ng[j] ^= g[j];
+        ng[j + 1] ^= gmul(g[j], EXP[i]);
+      }
+      g = ng;
+    }
+    return g;
+  }
+  function rsEcc(data, n) {
+    var g = rsGen(n), res = [], i, j;
+    for (i = 0; i < n; i++) res.push(0);
+    for (i = 0; i < data.length; i++) {
+      var factor = data[i] ^ res[0];
+      res.shift(); res.push(0);
+      if (factor !== 0) for (j = 0; j < n; j++) res[j] ^= gmul(g[j + 1], factor);
+    }
+    return res;
+  }
+
+  function dataCodewords(v) {
+    var t = ECC[v][1], n = 0;
+    for (var i = 0; i < t.length; i++) n += t[i][0] * t[i][1];
+    return n;
+  }
+  function capacity(v) { return Math.floor((dataCodewords(v) * 8 - 4 - (v < 10 ? 8 : 16)) / 8); }
+
+  function utf8Bytes(s) {
+    var out = [], i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) { out.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
+      else if (c < 0xd800 || c >= 0xe000) { out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+      else {
+        i++;
+        var cp = 0x10000 + (((c & 0x3ff) << 10) | (s.charCodeAt(i) & 0x3ff));
+        out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+      }
+    }
+    return out;
+  }
+
+  function buildCodewords(bytes, v) {
+    var cap = dataCodewords(v), bits = [], i, j;
+    function put(val, len) { for (var k = len - 1; k >= 0; k--) bits.push((val >>> k) & 1); }
+    put(4, 4);
+    put(bytes.length, v < 10 ? 8 : 16);
+    for (i = 0; i < bytes.length; i++) put(bytes[i], 8);
+    var maxBits = cap * 8;
+    var term = Math.min(4, maxBits - bits.length);
+    for (i = 0; i < term; i++) bits.push(0);
+    while (bits.length % 8) bits.push(0);
+    var out = [];
+    for (i = 0; i < bits.length; i += 8) {
+      var b = 0;
+      for (j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+      out.push(b);
+    }
+    var pads = [0xEC, 0x11], k = 0;
+    while (out.length < cap) out.push(pads[k++ % 2]);
+    return out;
+  }
+
+  function interleave(data, v) {
+    var t = ECC[v], eccLen = t[0], groups = t[1];
+    var blocks = [], pos = 0, i, j;
+    for (i = 0; i < groups.length; i++) {
+      for (j = 0; j < groups[i][0]; j++) { blocks.push(data.slice(pos, pos + groups[i][1])); pos += groups[i][1]; }
+    }
+    var eccs = blocks.map(function (b) { return rsEcc(b, eccLen); });
+    var out = [], maxData = 0;
+    for (i = 0; i < blocks.length; i++) maxData = Math.max(maxData, blocks[i].length);
+    for (i = 0; i < maxData; i++) for (j = 0; j < blocks.length; j++) if (i < blocks[j].length) out.push(blocks[j][i]);
+    for (i = 0; i < eccLen; i++) for (j = 0; j < eccs.length; j++) out.push(eccs[j][i]);
+    return out;
+  }
+
+  function formatBits(mask) {
+    var data = ((0 << 3) | mask) & 0x1f;
+    var rem = data << 10, i;
+    for (i = 14; i >= 10; i--) if ((rem >>> i) & 1) rem ^= 0x537 << (i - 10);
+    return (((data << 10) | (rem & 0x3ff)) ^ 0x5412) & 0x7fff;
+  }
+  function versionBits(v) {
+    var rem = v << 12, i;
+    for (i = 17; i >= 12; i--) if ((rem >>> i) & 1) rem ^= 0x1f25 << (i - 12);
+    return ((v << 12) | (rem & 0xfff)) & 0x3ffff;
+  }
+
+  var MASKS = [
+    function (r, c) { return (r + c) % 2 === 0; },
+    function (r, c) { return r % 2 === 0; },
+    function (r, c) { return c % 3 === 0; },
+    function (r, c) { return (r + c) % 3 === 0; },
+    function (r, c) { return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0; },
+    function (r, c) { return ((r * c) % 2) + ((r * c) % 3) === 0; },
+    function (r, c) { return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0; },
+    function (r, c) { return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0; }
+  ];
+
+  function baseMatrix(v) {
+    var size = 17 + 4 * v, r, c, i;
+    var m = [], fn = [];
+    for (r = 0; r < size; r++) { m.push(new Array(size).fill(0)); fn.push(new Array(size).fill(false)); }
+    function set(r, c, val) {
+      if (r < 0 || r >= size || c < 0 || c >= size) return;
+      m[r][c] = val ? 1 : 0; fn[r][c] = true;
+    }
+    function finder(r0, c0) {
+      for (r = -1; r <= 7; r++) for (c = -1; c <= 7; c++) {
+        var on = (r >= 0 && r <= 6 && (c === 0 || c === 6)) ||
+                 (c >= 0 && c <= 6 && (r === 0 || r === 6)) ||
+                 (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+        set(r0 + r, c0 + c, on);
+      }
+    }
+    finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+    for (i = 8; i < size - 8; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    var al = ALIGN[v];
+    for (var a = 0; a < al.length; a++) for (var b = 0; b < al.length; b++) {
+      var ar = al[a], ac = al[b];
+      if ((ar === 6 && ac === 6) || (ar === 6 && ac === size - 7) || (ar === size - 7 && ac === 6)) continue;
+      for (r = -2; r <= 2; r++) for (c = -2; c <= 2; c++) set(ar + r, ac + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
+    }
+    set(size - 8, 8, 1); /* dark module */
+    for (i = 0; i < 9; i++) { if (i === 6) continue; set(8, i, 0); set(i, 8, 0); }
+    for (i = 0; i < 8; i++) { set(8, size - 1 - i, 0); set(size - 1 - i, 8, 0); }
+    if (v >= 7) {
+      var vb = versionBits(v);
+      for (i = 0; i < 18; i++) {
+        var bit = (vb >>> i) & 1;
+        set(Math.floor(i / 3), size - 11 + (i % 3), bit);
+        set(size - 11 + (i % 3), Math.floor(i / 3), bit);
+      }
+    }
+    return { size: size, m: m, fn: fn };
+  }
+
+  function placeData(base, codewords) {
+    var size = base.size, m = base.m, fn = base.fn;
+    var totalBits = codewords.length * 8, bitIdx = 0, dir = -1, row = size - 1, col;
+    for (col = size - 1; col > 0; col -= 2) {
+      if (col === 6) col = 5;
+      for (;;) {
+        for (var k = 0; k < 2; k++) {
+          var cc = col - k;
+          if (!fn[row][cc]) {
+            var bit = bitIdx < totalBits ? ((codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) : 0;
+            m[row][cc] = bit; bitIdx++;
+          }
+        }
+        row += dir;
+        if (row < 0 || row >= size) { row -= dir; dir = -dir; break; }
+      }
+    }
+    return base;
+  }
+
+  function applyMask(base, maskIdx) {
+    var size = base.size, out = [], r, c;
+    var f = MASKS[maskIdx];
+    for (r = 0; r < size; r++) {
+      var rowArr = [];
+      for (c = 0; c < size; c++) rowArr.push(base.fn[r][c] ? base.m[r][c] : (base.m[r][c] ^ (f(r, c) ? 1 : 0)));
+      out.push(rowArr);
+    }
+    var fb = formatBits(maskIdx), i;
+    /* copy 1: col 8 (rows 0-8) + row 8 (cols 7-0) */
+    for (i = 0; i < 6; i++) out[i][8] = (fb >>> i) & 1;
+    out[7][8] = (fb >>> 6) & 1;
+    out[8][8] = (fb >>> 7) & 1;
+    out[8][7] = (fb >>> 8) & 1;
+    for (i = 9; i < 15; i++) out[8][14 - i] = (fb >>> i) & 1;
+    /* copy 2: row 8 (cols size-1..size-8) + col 8 (rows size-7..size-1) */
+    for (i = 0; i < 8; i++) out[8][size - 1 - i] = (fb >>> i) & 1;
+    for (i = 8; i < 15; i++) out[size - 15 + i][8] = (fb >>> i) & 1;
+    return out;
+  }
+
+  function penalty(m) {
+    var size = m.length, score = 0, r, c, i;
+    for (r = 0; r < size; r++) {
+      var run = 1;
+      for (c = 1; c < size; c++) {
+        if (m[r][c] === m[r][c - 1]) run++; else { if (run >= 5) score += 3 + (run - 5); run = 1; }
+      }
+      if (run >= 5) score += 3 + (run - 5);
+    }
+    for (c = 0; c < size; c++) {
+      var run2 = 1;
+      for (r = 1; r < size; r++) {
+        if (m[r][c] === m[r - 1][c]) run2++; else { if (run2 >= 5) score += 3 + (run2 - 5); run2 = 1; }
+      }
+      if (run2 >= 5) score += 3 + (run2 - 5);
+    }
+    for (r = 0; r < size - 1; r++) for (c = 0; c < size - 1; c++) {
+      var v = m[r][c];
+      if (m[r][c + 1] === v && m[r + 1][c] === v && m[r + 1][c + 1] === v) score += 3;
+    }
+    var p1 = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0], p2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
+    function hasAt(get, start, len, pat) {
+      for (var k = 0; k < pat.length; k++) if (get(start + k) !== pat[k]) return false;
+      return true;
+    }
+    for (r = 0; r < size; r++) for (c = 0; c <= size - 11; c++) {
+      var rowGet = (function (rr) { return function (idx) { return m[rr][idx]; }; })(r);
+      if (hasAt(rowGet, c, 11, p1) || hasAt(rowGet, c, 11, p2)) score += 40;
+    }
+    for (c = 0; c < size; c++) for (r = 0; r <= size - 11; r++) {
+      var colGet = (function (cc) { return function (idx) { return m[idx][cc]; }; })(c);
+      if (hasAt(colGet, r, 11, p1) || hasAt(colGet, r, 11, p2)) score += 40;
+    }
+    var dark = 0;
+    for (r = 0; r < size; r++) for (c = 0; c < size; c++) dark += m[r][c];
+    var pct = dark * 100 / (size * size);
+    score += Math.floor(Math.abs(pct - 50) / 5) * 10;
+    return score;
+  }
+
+  function qrMatrix(text) {
+    var bytes = utf8Bytes(String(text)), v, len = bytes.length;
+    for (v = 1; v <= 15; v++) if (capacity(v) >= len) break;
+    if (v > 15) throw new Error('QR_TOO_LONG');
+    var data = buildCodewords(bytes, v);
+    var cw = interleave(data, v);
+    var base = placeData(baseMatrix(v), cw);
+    var best = null, bestScore = Infinity;
+    for (var mask = 0; mask < 8; mask++) {
+      var mm = applyMask(base, mask), sc = penalty(mm);
+      if (sc < bestScore) { bestScore = sc; best = mm; }
+    }
+    return { size: base.size, version: v, modules: best };
+  }
+
+  function svg(text, px, quiet) {
+    var q = qrMatrix(text), size = q.size, pad = (quiet === undefined ? 4 : quiet), total = size + pad * 2;
+    var d = [], r, c;
+    for (r = 0; r < size; r++) for (c = 0; c < size; c++) {
+      if (q.modules[r][c]) d.push('M' + (c + pad) + ' ' + (r + pad) + 'h1v1h-1z');
+    }
+    var w = px || 240;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + w + '" viewBox="0 0 ' + total + ' ' + total + '" shape-rendering="crispEdges">' +
+      '<rect width="' + total + '" height="' + total + '" fill="#ffffff"/>' +
+      '<path d="' + d.join('') + '" fill="#0b1f1c"/></svg>';
+  }
+
+  var API = { qrMatrix: qrMatrix, svg: svg, capacity: capacity };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.QR = API;
+})(typeof window !== 'undefined' ? window : this);
+
 (function () {
   'use strict';
 
@@ -699,6 +1081,7 @@ button{cursor:pointer}
     adminEmail: '',
     bridgeUrl: '',
     pin: '',
+    adminKey: '',
     windows: [{ from: '09:00', to: '12:00' }, { from: '17:00', to: '19:00' }],
     slotMinutes: 20,
     daysAhead: 7,
@@ -815,6 +1198,8 @@ button{cursor:pointer}
       if (!d.calendarId) d.calendarId = 'primary';
       if (!d.name) d.name = cfg.doctor;
       if (!d.clinic) d.clinic = d.name;
+      if (!d.code) d.code = makeCode(d, i);
+      if (d.pin === undefined) d.pin = '';
     });
     if (!cfg.activeDoctor || !cfg.doctors.some(function (d) { return d.id === cfg.activeDoctor; })) {
       cfg.activeDoctor = cfg.doctors[0].id;
@@ -824,7 +1209,9 @@ button{cursor:pointer}
   }
   function saveStore() {
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ cfg: state.cfg, demo: state.demo }));
+      /* per-doctor link mode में setup/doctor कॉन्फ़िग फ़ोन में नहीं लिखते — सिर्फ़ अपनी bookings */
+      var payload = LINK.on ? { demo: state.demo } : { cfg: state.cfg, demo: state.demo };
+      window.localStorage.setItem(KEY, JSON.stringify(payload));
     } catch (e) { /* private mode: keep running in memory */ }
   }
 
@@ -836,6 +1223,17 @@ button{cursor:pointer}
   }
   function curDoc() { return docById(state.cfg.activeDoctor); }
   function multiDoc() { return doctors().length > 1; }
+
+  /* हर doctor का अपना छोटा code — link और QR इसी से बनते हैं */
+  function makeCode(d, idx) {
+    var h = hashStr(String(d.id || '') + '|' + String(d.name || '') + '|' + String(d.calendarId || '')).toString(36).slice(0, 4);
+    return 'd' + ((idx || 0) + 1) + '-' + h;
+  }
+  function docCode(d) {
+    if (!d) return '';
+    if (!d.code) d.code = makeCode(d, doctors().indexOf(d));
+    return String(d.code).toLowerCase().replace(/[^a-z0-9-]/g, '');
+  }
 
   /* ---------------- bridge (Google Apps Script) ---------------- */
   function bridgePost(body) {
@@ -898,6 +1296,12 @@ button{cursor:pointer}
   function busyToMinutes(dateISO, busy) {
     var out = [];
     (busy || []).forEach(function (b) {
+      /* bridge v4: {s:'10:00', e:'10:40'} — सिर्फ़ व्यस्त समय, कोई नाम/विवरण नहीं */
+      if (b && typeof b.s === 'string' && typeof b.e === 'string') {
+        var f = minOf(b.s), t = minOf(b.e);
+        if (t > f) out.push([f, t]);
+        return;
+      }
       var s = istOf(b.start), e = istOf(b.end);
       if (!s || !e) return;
       var from = s.date < dateISO ? 0 : (s.date === dateISO ? s.min : null);
@@ -1044,7 +1448,7 @@ button{cursor:pointer}
       calPill.hidden = true;
     }
     el('slotSub').textContent = live
-      ? 'डॉक्टर के Google Calendar से · ' + (state.info && state.info.calendar ? state.info.calendar : 'primary')
+      ? 'डॉक्टर के Google Calendar से'
       : 'डेमो समय — Google जुड़ा नहीं';
     el('bookFoot').textContent = live
       ? 'Booking पक्की होते ही Calendar में event बनता है और मरीज़ + admin दोनों को मेल जाता है.'
@@ -1172,8 +1576,15 @@ button{cursor:pointer}
     renderSlots();
     var doc = curDoc();
     var run = state.mode === 'live'
-      ? bridgePost({ action: 'slots', date: iso, tz: TZ, calendarId: doc.calendarId }).then(function (d) {
-          if (d.calendar) state.info = Object.assign({}, state.info, { calendar: d.calendar, email: d.email || (state.info && state.info.email) });
+      ? bridgePost({ action: 'slots', code: docCode(doc), date: iso }).then(function (d) {
+          if (d.doctor) {
+            doc.name = d.doctor.name || doc.name;
+            doc.clinic = d.doctor.clinic || doc.clinic;
+            doc.slotMinutes = Number(d.doctor.slotMinutes) || doc.slotMinutes;
+            doc.windows = d.doctor.windows || doc.windows;
+            if (d.daysAhead) state.cfg.daysAhead = Number(d.daysAhead) || state.cfg.daysAhead;
+            if (LINK.on) { state.cfg.clinic = doc.clinic; renderLinkBrand(); }
+          }
           return busyToMinutes(iso, d.busy || []);
         })
       : Promise.resolve(demoBusyMinutes(iso, doc));
@@ -1233,9 +1644,8 @@ button{cursor:pointer}
     };
     var doc = curDoc();
     var mails = buildMails(p, when, doc);
-    var payload = {
+    var demoPayload = {
       action: 'book',
-      calendarId: doc.calendarId,
       doctorId: doc.id,
       doctorName: shortName(doc.name),
       clinicName: shortName(doc.clinic),
@@ -1245,23 +1655,41 @@ button{cursor:pointer}
       endISO: when.endISO,
       tz: TZ,
       title: 'Appointment — ' + shortName(p.name) + ' (' + formatPhone(p.phone) + ')',
-      description: 'डॉक्टर: ' + shortName(doc.name) +
-        '\nमरीज़: ' + p.name + '\nफ़ोन: ' + formatPhone(p.phone) +
-        (p.email ? '\nईमेल: ' + p.email : '') +
-        (p.note ? '\nकारण: ' + p.note : '') +
-        '\n\nक्लिनिक booking app से बना.' +
-        '\n[[clinic]]' + JSON.stringify({ name: p.name, phone: p.phone, email: p.email, reason: p.note, slot: doc.slotMinutes, doctorId: doc.id, doctor: shortName(doc.name) }),
+      description: 'डॉक्टर: ' + shortName(doc.name) + '\nमरीज़: ' + p.name + '\nफ़ोन: ' + formatPhone(p.phone),
       guestEmail: p.email || '',
       patient: p,
       mails: mails
     };
+    /* bridge को सिर्फ़ वही भेजा जाता है जो वह ख़ुद जाँचता है — event का title/description
+       और मेल का HTML bridge ख़ुद बनाता है, इसलिए फ़ोन से भेजने की ज़रूरत नहीं. */
+    var bridgeBody = {
+      action: 'book',
+      code: docCode(doc),
+      date: when.date,
+      time: when.time,
+      name: p.name,
+      phone: p.phone,
+      email: p.email || '',
+      note: p.note || ''
+    };
     var btn = el('confirmBookBtn');
     btn.disabled = true;
     btn.textContent = 'बुक हो रहा है…';
-    var run = state.mode === 'live' ? bridgePost(payload) : demoBook(payload);
+    var run = state.mode === 'live' ? bridgePost(bridgeBody) : demoBook(demoPayload);
     run.then(function (res) {
       btn.disabled = false;
       btn.textContent = 'Booking पक्की करें (Confirm)';
+      if (!res.demo) {
+        /* इस फ़ोन पर भी एक निशान — "आज" tab में अपनी booking दिखे */
+        var dup = state.demo.bookings.some(function (b) { return b.id === res.id; });
+        if (!dup) {
+          state.demo.bookings.push({
+            id: res.id || ('local-' + Date.now()), doctorId: doc.id, date: when.date, time: when.time,
+            name: p.name, phone: p.phone, email: p.email || '', note: p.note || '', at: new Date().toISOString()
+          });
+          saveStore();
+        }
+      }
       state.last = { res: res, p: p, when: when, mails: mails };
       showDone(state.last);
       closeSheet();
@@ -1327,7 +1755,7 @@ button{cursor:pointer}
       li.appendChild(wrap);
       steps.appendChild(li);
     }
-    step(!!res.eventId, 'Calendar event', res.demo ? 'डेमो (असली नहीं)' : 'डॉक्टर के calendar में जुड़ गया');
+    step(!!(res.eventId || res.id), 'Calendar event', res.demo ? 'डेमो (असली नहीं)' : 'डॉक्टर के calendar में जुड़ गया');
     var patientMail = ctx.mails.filter(function (m) { return m.to === (p.email || ''); })[0];
     if (patientMail) {
       var r1 = sent[patientMail.to];
@@ -1336,11 +1764,15 @@ button{cursor:pointer}
       step(false, 'मरीज़ को मेल', 'ईमेल नहीं दिया गया');
     }
     var adminTo = state.cfg.adminEmail || state.cfg.doctorEmail || '';
-    if (adminTo) {
-      var r2 = sent[adminTo];
+    var r2 = sent[adminTo];
+    if (!r2) {
+      /* bridge ख़ुद admin को भेजता है — जवाब में जो भेजा गया वही दिखाते हैं */
+      r2 = (res.mails || []).filter(function (m) { return m && m.to && m.to !== (p.email || ''); })[0];
+    }
+    if (r2 || adminTo) {
       step(!!(r2 && r2.ok), 'Admin को मेल', res.demo ? 'डेमो (नहीं भेजा)' : (r2 && r2.ok ? 'भेज दिया' : 'नहीं गया'));
     } else {
-      step(false, 'Admin को मेल', 'सेटअप में admin ईमेल डालें');
+      step(false, 'Admin को मेल', 'bridge पर admin ईमेल सेट नहीं है');
     }
     body.appendChild(steps);
 
@@ -1381,10 +1813,8 @@ button{cursor:pointer}
     clear(list);
     var iso = state.selDate;
     el('dayTitle').textContent = weekdayOf(iso) + ', ' + prettyDate(iso);
-    el('daySub').textContent = state.mode === 'live' ? 'डॉक्टर के Calendar से' : 'इस फ़ोन में सेव (डेमो)';
-    el('dayFoot').textContent = state.mode === 'live'
-      ? 'Calendar के सारे event इस दिन के. (Every event on the doctor calendar for this day.)'
-      : 'डेमो मोड में सिर्फ़ इस ऐप से बनी booking दिखती हैं.';
+    el('daySub').textContent = 'इस फ़ोन से बनी booking';
+    el('dayFoot').textContent = 'मरीज़ की पूरी सूची डॉक्टर के पैनल में है. (All bookings live in the doctor panel.)';
 
     function paint(items) {
       clear(list);
@@ -1427,31 +1857,11 @@ button{cursor:pointer}
       });
     }
 
-    if (state.mode !== 'live') {
-      var doc = curDoc();
-      var items = demoBookings(iso).filter(function (bk) { return (bk.doctorId || doc.id) === doc.id; })
-        .slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; });
-      paint(items);
-      return;
-    }
-    paint([]);
-    list.firstChild && (list.firstChild.style.opacity = '.6');
-    bridgePost({ action: 'day', date: iso, tz: TZ, calendarId: curDoc().calendarId }).then(function (d) {
-      var items = (d.events || []).map(function (ev) {
-        var s = istOf(ev.start);
-        var t = String(ev.title || '');
-        var name = t.replace(/^Appointment\s*[—–-]\s*/i, '').replace(/\s*\(.*\)\s*$/, '') || 'Appointment';
-        var ph = (t.match(/\(([\d\s+]+)\)/) || [])[1] || '';
-        return {
-          time: s ? hhmm(s.min) : '', name: name, phone: digitsOf(ph), date: iso,
-          note: (ev.description || '').split('\n')[0] || '', email: ''
-        };
-      }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
-      paint(items);
-    }).catch(function (err) {
-      paint([]);
-      toast('Calendar नहीं पढ़ पाए: ' + errText(err));
-    });
+    /* मरीज़ की स्क्रीन पर कभी पूरी booking-सूची नहीं — सिर्फ़ इस फ़ोन से बनी booking. */
+    var doc = curDoc();
+    var items = demoBookings(iso).filter(function (bk) { return (bk.doctorId || doc.id) === doc.id; })
+      .slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+    paint(items);
   }
 
   /* ---------------- sheets ---------------- */
@@ -1539,6 +1949,19 @@ button{cursor:pointer}
       rowC.appendChild(ef.wrap); rowC.appendChild(et.wrap);
       card.appendChild(rowC);
 
+      var pinWrap = text('div', 'field');
+      pinWrap.style.margin = '0 0 4px';
+      pinWrap.appendChild(text('label', null, 'पैनल PIN (4-6 अंक, डॉक्टर के लिए)'));
+      var pinIn = document.createElement('input');
+      pinIn.type = 'text';
+      pinIn.inputMode = 'numeric';
+      pinIn.autocomplete = 'off';
+      pinIn.placeholder = 'जैसे 4821';
+      pinIn.value = d.pin || '';
+      pinIn.setAttribute('data-f', 'pin');
+      pinWrap.appendChild(pinIn);
+      card.appendChild(pinWrap);
+
       var slotWrap = text('div', 'field');
       slotWrap.style.margin = '0 0 4px';
       slotWrap.appendChild(text('label', null, 'हर slot (minutes)'));
@@ -1583,14 +2006,17 @@ button{cursor:pointer}
       if (val('efrom') && val('eto') && minOf(val('eto')) > minOf(val('efrom'))) w.push({ from: val('efrom'), to: val('eto') });
       d.windows = w.length ? w : JSON.parse(JSON.stringify(state.cfg.windows));
       d.slotMinutes = parseInt(val('slotMinutes'), 10) || 20;
+      var pv = digitsOf(val('pin')).slice(0, 6);
+      d.pin = pv.length >= 4 ? pv : (d.pin || '');
     });
   }
 
   function paintGoogleState() {
     var s = el('sGoogleState');
     if (state.mode === 'live' && state.info) {
-      s.innerHTML = '<b>' + escapeHtml(state.info.email || state.cfg.doctorEmail || 'Google') + '</b> जुड़ा है · Calendar: ' +
-        escapeHtml(state.info.calendar || 'primary') + (state.info.tz ? ' · ' + escapeHtml(state.info.tz) : '');
+      s.innerHTML = '<b>Google</b> जुड़ा है · bridge ' + escapeHtml(state.info.version || '') +
+        ' · ' + escapeHtml(String(state.info.doctors || 0)) + ' डॉक्टर' +
+        (state.cfg.adminKey ? ' · links तैयार' : ' · links के लिए admin key डालें');
       s.style.color = 'var(--accent-2)';
     } else if (state.cfg.bridgeUrl) {
       s.textContent = 'जुड़ा नहीं — bridge ने जवाब नहीं दिया. डेमो मोड चल रहा है.';
@@ -1603,6 +2029,7 @@ button{cursor:pointer}
   function saveSetup() {
     readDocsEditor();
     state.cfg.adminEmail = el('sAdmin').value.trim();
+    if (el('sAdminKey')) state.cfg.adminKey = el('sAdminKey').value.trim();
     var url = el('sBridge').value.trim();
     if (url !== (state.cfg.bridgeUrl || '')) state.cfg.bridgeUrl = url;
     saveStore();
@@ -1612,7 +2039,16 @@ button{cursor:pointer}
     renderCta();
     loadSlots(state.selDate);
     closeSheet();
-    toast('सेटअप सेव हो गया');
+    if (state.cfg.bridgeUrl && state.cfg.adminKey) {
+      toast('सेटअप सेव हो रहा है…');
+      pushRoster().then(function (r) {
+        toast(r && r.codes ? 'सेटअप सेव · bridge पर ' + r.codes.length + ' डॉक्टर' : 'सेटअप सेव हो गया');
+      }).catch(function (err) {
+        toast('सेटअप इस फ़ोन में सेव, bridge पर नहीं: ' + errText(err));
+      });
+    } else {
+      toast('सेटअप सेव हो गया');
+    }
     if (state.cfg.bridgeUrl && state.mode !== 'live') pingBridge();
   }
   function pingBridge() {
@@ -1730,6 +2166,7 @@ button{cursor:pointer}
       renderDocsEditor();
     });
     el('sConnect').addEventListener('click', connectBridge);
+    if (el('openLinksBtn')) el('openLinksBtn').addEventListener('click', openLinks);
     el('sDisconnect').addEventListener('click', disconnectBridge);
     el('pphone').addEventListener('input', function () {
       var d = digitsOf(this.value).slice(0, 10);
@@ -1746,6 +2183,7 @@ button{cursor:pointer}
     renderDates();
     renderMode();
     renderSlots();
+    if (linkApply()) return;          /* ?d=…&b=… — doctor पहले से तय, कोई setup नहीं */
     if (state.cfg.bridgeUrl) pingBridge();
     else loadSlots(state.selDate);
   }
@@ -1764,6 +2202,7 @@ button{cursor:pointer}
     blocks: [],
     loading: false,
     pinMode: 'enter',   /* enter | set | reset */
+    pin: '',            /* इस सत्र का PIN — bridge हर call पर जाँचता है */
     pinTarget: null,
     moveItem: null,
     moveDate: null,
@@ -1796,14 +2235,16 @@ button{cursor:pointer}
 
   /* ---- PIN ---- */
   function pinSheetOpen() {
-    var set = !!(state.cfg.pin && state.cfg.pin.length >= 4);
+    var set = state.mode === 'live' ? true : !!(state.cfg.pin && state.cfg.pin.length >= 4);
     admin.pinMode = set ? 'enter' : 'set';
     el('pinInput').value = '';
     el('pinNote').hidden = true;
     el('pinRecover').hidden = true;
     el('pinResetNote').hidden = true;
     el('pinHint').textContent = set
-      ? 'यह स्क्रीन डॉक्टर के लिए है. PIN डालें. (Casual lock, not real security.)'
+      ? (state.mode === 'live'
+        ? 'यह स्क्रीन डॉक्टर के लिए है. PIN bridge पर जाँचा जाता है.'
+        : 'यह स्क्रीन डॉक्टर के लिए है. PIN डालें. (Casual lock, not real security.)')
       : 'पहली बार: 4-6 अंकों का PIN बनाएँ. यह सिर्फ़ casual लॉक है — असली सुरक्षा नहीं.';
     el('pinLabel').textContent = set ? 'PIN डालें (Enter PIN)' : 'नया PIN (New PIN)';
     el('pinOk').textContent = set ? 'आगे बढ़ें (Continue)' : 'PIN सेट करें (Set PIN)';
@@ -1819,6 +2260,26 @@ button{cursor:pointer}
       return;
     }
     if (admin.pinMode === 'enter') {
+      if (state.mode === 'live') {
+        /* PIN bridge पर जाँचा जाता है — फ़ोन पर तुलना नहीं */
+        var okBtn = el('pinOk');
+        okBtn.disabled = true;
+        verifyPinLive(v).then(function () {
+          okBtn.disabled = false;
+          closeSheet();
+          showAdmin();
+        }).catch(function (err) {
+          okBtn.disabled = false;
+          var m = String((err && err.message) || '');
+          if (m.indexOf('PIN_LOCKED') === 0) note.textContent = 'बहुत बार ग़लत PIN. ' + (m.split(':')[1] || '') + ' मिनट बाद कोशिश करें.';
+          else if (m === 'PIN_WRONG') note.textContent = 'PIN ग़लत है. (Wrong PIN.)';
+          else if (m === 'PIN_NOT_SET') note.textContent = 'इस डॉक्टर का PIN सेट नहीं है — setup में PIN डालकर सेव करें.';
+          else note.textContent = 'PIN जाँच नहीं हो पाई: ' + errText(err);
+          note.hidden = false;
+          el('pinInput').value = '';
+        });
+        return;
+      }
       if (v === state.cfg.pin) {
         closeSheet();
         showAdmin();
@@ -1959,7 +2420,7 @@ button{cursor:pointer}
     var adoc = adminDoc();
     el('adminDateLabel').textContent = rangeLabel();
     el('adminMode').textContent = (state.mode === 'live'
-      ? 'Google Calendar · ' + (adoc.calendarId || 'primary')
+      ? 'Google Calendar'
       : 'डेमो मोड — सिर्फ़ इस फ़ोन की bookings') + ' · ' + shortName(adoc.name);
     ['fDay', 'fWeek', 'fAll'].forEach(function (id) {
       el(id).setAttribute('aria-pressed', String(id === 'f' + admin.filter.charAt(0).toUpperCase() + admin.filter.slice(1)));
@@ -1991,8 +2452,9 @@ button{cursor:pointer}
     }
     var rg = adminRange();
     bridgePost({
-      action: 'list',
-      calendarId: adoc.calendarId,
+      action: 'panel',
+      code: docCode(adoc),
+      pin: admin.pin,
       fromISO: rg.from + 'T00:00:00+05:30',
       toISO: rg.to + 'T23:59:59+05:30'
     }).then(function (d) {
@@ -2113,14 +2575,16 @@ button{cursor:pointer}
     var mails = cancelMails(it);
     var run;
     if (state.mode === 'live') {
-      run = bridgePost({ action: 'cancel', calendarId: adminDoc().calendarId, eventId: it.id, mails: mails });
+      run = bridgePost({ action: 'cancel', code: adminDocCode(), pin: admin.pin, eventId: it.id });
     } else {
       state.demo.bookings = state.demo.bookings.filter(function (b) { return b.id !== it.id; });
       saveStore();
       run = Promise.resolve({ ok: true, mails: mails.map(function (m) { return { to: m.to, ok: true, demo: true }; }) });
     }
-    run.then(function () {
-      toast('Booking रद्द हो गई' + (mails.length ? ' · मरीज़ को मेल भेजा' : ' · मरीज़ का ईमेल नहीं था'));
+    run.then(function (res) {
+      var sent = (res && res.mails) ? res.mails.filter(function (m) { return m && m.ok; }).length : 0;
+      toast('Booking रद्द हो गई' + ((state.mode === 'live' ? sent : mails.length)
+        ? ' · मरीज़ को मेल भेजा' : ' · मरीज़ का ईमेल नहीं था'));
       loadAdmin();
       loadSlots(state.selDate);
     }).catch(function (err) {
@@ -2166,7 +2630,7 @@ button{cursor:pointer}
     for (var i = 0; i < 8; i++) grid.appendChild(text('div', 'skeleton'));
     var iso = admin.moveDate;
     var run = state.mode === 'live'
-      ? bridgePost({ action: 'slots', date: iso, tz: TZ, calendarId: adminDoc().calendarId }).then(function (d) { return busyToMinutes(iso, d.busy || []); })
+      ? bridgePost({ action: 'slots', code: adminDocCode(), date: iso }).then(function (d) { return busyToMinutes(iso, d.busy || []); })
       : Promise.resolve(demoBusyMinutes(iso, adminDoc()));
     run.then(function (busy) {
       var slots = computeSlots(iso, busy, adminDoc()).list;
@@ -2232,9 +2696,8 @@ button{cursor:pointer}
     var run;
     if (state.mode === 'live') {
       run = bridgePost({
-        action: 'move', calendarId: adoc.calendarId, eventId: it.id, startISO: startISO, endISO: endISO,
-        title: 'Appointment — ' + shortName(it.name) + ' (' + formatPhone(it.phone) + ')',
-        description: desc, mails: mails
+        action: 'move', code: docCode(adoc), pin: admin.pin,
+        eventId: it.id, date: admin.moveDate, time: admin.moveTime
       });
     } else {
       state.demo.bookings = state.demo.bookings.map(function (b) {
@@ -2244,11 +2707,12 @@ button{cursor:pointer}
       saveStore();
       run = Promise.resolve({ ok: true });
     }
-    run.then(function () {
+    run.then(function (res) {
       btn.disabled = false;
       btn.textContent = 'समय बदलें (Move)';
       closeSheet();
-      toast('समय बदल गया' + (mails.length ? ' · मरीज़ को मेल भेजा' : ''));
+      var sentM = (res && res.mails) ? res.mails.filter(function (m) { return m && m.ok; }).length : 0;
+      toast('समय बदल गया' + ((state.mode === 'live' ? sentM : mails.length) ? ' · मरीज़ को मेल भेजा' : ''));
       loadAdmin();
       loadSlots(state.selDate);
     }).catch(function (err) {
@@ -2299,8 +2763,7 @@ button{cursor:pointer}
       return;
     }
     bridgePost({
-      action: 'list',
-      calendarId: adminDoc().calendarId,
+      action: 'panel', code: adminDocCode(), pin: admin.pin,
       fromISO: dateISO + 'T00:00:00+05:30',
       toISO: dateISO + 'T23:59:59+05:30'
     }).then(function (d) {
@@ -2348,12 +2811,8 @@ button{cursor:pointer}
     var run;
     if (state.mode === 'live') {
       run = bridgePost({
-        action: 'block',
-        calendarId: adminDoc().calendarId,
-        startISO: slotISO(dateISO, from, 0),
-        endISO: slotISO(dateISO, to, 0),
-        title: 'Blocked — ' + kind.title,
-        description: '[[block]]' + kind.id
+        action: 'block', code: adminDocCode(), pin: admin.pin,
+        date: dateISO, from: from, to: to, allDay: allDay, kind: kind.id
       });
     } else {
       if (!state.demo.blocks) state.demo.blocks = [];
@@ -2379,7 +2838,7 @@ button{cursor:pointer}
     btn.disabled = true;
     var run;
     if (state.mode === 'live') {
-      run = bridgePost({ action: 'unblock', calendarId: adminDoc().calendarId, eventId: it.id });
+      run = bridgePost({ action: 'unblock', code: adminDocCode(), pin: admin.pin, eventId: it.id });
     } else {
       state.demo.blocks = (state.demo.blocks || []).filter(function (b) { return b.id !== it.id; });
       saveStore();
@@ -2466,6 +2925,239 @@ button{cursor:pointer}
     window.addEventListener('hashchange', function () {
       if (location.hash === '#doctor') openAdmin();
     });
+  }
+  /* ================= v4: per-doctor link mode, links + QR, print cards ================= */
+  var LINK = { on: false, code: '', bridge: '', panel: false };
+
+  function linkParams() {
+    try { return new URLSearchParams(window.location.search); } catch (e) { return null; }
+  }
+  function baseURL() { return window.location.href.split('#')[0].split('?')[0]; }
+  function patientURL(d) {
+    return baseURL() + '?d=' + encodeURIComponent(docCode(d)) + '&b=' + encodeURIComponent(state.cfg.bridgeUrl || '');
+  }
+  function panelURL(d) { return patientURL(d) + '&panel=1'; }
+
+  function renderLinkBrand() {
+    var doc = curDoc();
+    if (el('clinicName')) el('clinicName').textContent = shortName(doc.clinic || doc.name || '');
+    if (el('docLine')) el('docLine').textContent = shortName(doc.name || '');
+  }
+  function linkFail(msg) {
+    var box = el('linkError');
+    if (!box) return;
+    box.hidden = false;
+    document.querySelector('.app').style.display = 'none';
+    var nav = document.querySelector('.nav');
+    if (nav) nav.style.display = 'none';
+    el('linkErrorText').textContent = msg || '';
+    if (el('settingsBtn')) el('settingsBtn').style.display = 'none';
+  }
+
+  /* per-doctor link: ?d=<code>&b=<bridge url>[&panel=1] — कोई setup स्क्रीन नहीं, कोई doctor picker नहीं */
+  function linkApply() {
+    var q = linkParams();
+    if (!q) return false;
+    var code = String(q.get('d') || '').trim().toLowerCase();
+    if (!code) return false;
+    var b = String(q.get('b') || '').trim();
+    var okBridge = /^https:\/\//i.test(b) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(b);
+    if (!okBridge) b = '';
+    LINK.on = true; LINK.code = code; LINK.bridge = b; LINK.panel = String(q.get('panel') || '') === '1';
+    state.mode = b ? 'live' : 'demo';
+    state.cfg.bridgeUrl = b;
+    state.cfg.doctors = [{
+      id: 'link-' + code, code: code, name: 'डॉक्टर', clinic: '', calendarId: '',
+      windows: [], slotMinutes: 20, pin: ''
+    }];
+    state.cfg.activeDoctor = state.cfg.doctors[0].id;
+    document.body.classList.add('link-mode');
+    if (el('settingsBtn')) el('settingsBtn').style.display = 'none';
+    if (el('docChips')) el('docChips').hidden = true;
+    if (!b) { linkFail('इस QR में bridge URL नहीं है. क्लिनिक से नया QR लें.'); return true; }
+    state.loading = true;
+    renderSlots();
+    bridgePost({ action: 'doc', code: code }).then(function (d) {
+      var doc = (d && d.doctor) || {};
+      var cur = state.cfg.doctors[0];
+      cur.name = doc.name || cur.name;
+      cur.clinic = doc.clinic || doc.name || cur.clinic;
+      cur.slotMinutes = Number(doc.slotMinutes) || 20;
+      cur.windows = doc.windows || [];
+      state.cfg.clinic = cur.clinic;
+      state.cfg.doctor = cur.name;
+      state.cfg.slotMinutes = cur.slotMinutes;
+      state.cfg.windows = cur.windows;
+      state.cfg.daysAhead = Number(d && d.daysAhead) || 7;
+      renderLinkBrand();
+      renderDates();
+      renderMode();
+      renderSlots();
+      loadSlots(state.selDate);
+      if (LINK.panel) setTimeout(pinSheetOpen, 500);
+    }).catch(function (err) {
+      state.loading = false;
+      linkFail('यह लिंक अभी नहीं खुल पाया (' + errText(err) + '). क्लिनिक से संपर्क करें.');
+    });
+    return true;
+  }
+
+  /* ---------------- QR ---------------- */
+  function qrSVG(txt, px) { return QR.svg(txt, px || 240); }
+  function qrPNG(txt, px) {
+    var q = QR.qrMatrix(txt), n = q.size, pad = 4, total = n + pad * 2;
+    var scale = Math.max(2, Math.round((px || 512) / total));
+    var c = document.createElement('canvas');
+    c.width = c.height = total * scale;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#0b1f1c';
+    for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) {
+      if (q.modules[r][k]) ctx.fillRect((k + pad) * scale, (r + pad) * scale, scale, scale);
+    }
+    return c.toDataURL('image/png');
+  }
+  function download(name, href) {
+    var a = document.createElement('a');
+    a.href = href; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { a.remove(); }, 300);
+  }
+  function copyText(s) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(s).then(function () { toast('लिंक कॉपी हो गया'); }, function () { toast('कॉपी नहीं हो पाया'); });
+    } else {
+      var t = document.createElement('textarea');
+      t.value = s; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); toast('लिंक कॉपी हो गया'); } catch (e) { toast('कॉपी नहीं हो पाया'); }
+      t.remove();
+    }
+  }
+
+  /* ---------------- doctor links screen ---------------- */
+  function openLinks() {
+    readDocsEditor();
+    saveStore();
+    renderLinks();
+    openSheet('linksSheet');
+  }
+  function renderLinks() {
+    var box = el('linksList');
+    if (!box) return;
+    clear(box);
+    var hasBridge = !!state.cfg.bridgeUrl;
+    var note = text('p', 'links-note');
+    note.textContent = hasBridge
+      ? 'नीचे हर डॉक्टर के दो QR हैं. मरीज़ वाला काउंटर पर लगाएँ, स्टाफ वाला डॉक्टर के पास रखें.'
+      : 'पहले bridge URL जोड़ें, फिर हर डॉक्टर का QR बनेगा.';
+    box.appendChild(note);
+    if (!hasBridge) return;
+
+    doctors().forEach(function (d) {
+      var card = text('div', 'link-card');
+      var head = text('div', 'link-head');
+      head.appendChild(text('div', 'link-name', shortName(d.name)));
+      head.appendChild(text('div', 'link-clinic', shortName(d.clinic || '')));
+      card.appendChild(head);
+
+      function block(title, sub, url, cls, px) {
+        var wrap = text('div', 'qr-block ' + cls);
+        var info = text('div', 'qr-info');
+        info.appendChild(text('div', 'qr-title', title));
+        info.appendChild(text('div', 'qr-sub', sub));
+        var u = text('div', 'qr-url', url);
+        info.appendChild(u);
+        var acts = text('div', 'qr-acts');
+        var c1 = text('button', 'btn-sm', 'लिंक कॉपी');
+        c1.type = 'button';
+        c1.addEventListener('click', function () { copyText(url); });
+        acts.appendChild(c1);
+        var c2 = text('button', 'btn-sm', 'PNG');
+        c2.type = 'button';
+        c2.addEventListener('click', function () {
+          download('qr-' + docCode(d) + (cls === 'is-staff' ? '-panel' : '') + '.png', qrPNG(url, 720));
+        });
+        acts.appendChild(c2);
+        info.appendChild(acts);
+        var qbox = text('div', 'qr-img');
+        qbox.innerHTML = qrSVG(url, cls === 'is-staff' ? 132 : 168);
+        wrap.appendChild(qbox);
+        wrap.appendChild(info);
+        return wrap;
+      }
+
+      card.appendChild(block('मरीज़ का QR', 'काउंटर पर लगाने के लिए', patientURL(d), 'is-patient', 168));
+      card.appendChild(block('स्टाफ का QR', 'सिर्फ़ क्लिनिक स्टाफ — मरीज़ों को न दें', panelURL(d), 'is-staff', 132));
+
+      var pr = text('button', 'btn-primary btn-print', 'प्रिंट कार्ड खोलें (Print cards)');
+      pr.type = 'button';
+      pr.addEventListener('click', function () { printCards(d); });
+      card.appendChild(pr);
+      box.appendChild(card);
+    });
+  }
+
+  /* ---------------- print cards ---------------- */
+  function cardHTML(d, which) {
+    var doc = shortName(d.name), clinic = shortName(d.clinic || d.name);
+    var hours = (d.windows || []).map(function (w) { return w.from + '–' + w.to; }).join('  ·  ');
+    var url = which === 'staff' ? panelURL(d) : patientURL(d);
+    var qr = qrSVG(url, which === 'staff' ? 200 : 260);
+    if (which === 'staff') {
+      return '<div class="pcard pcard-staff">' +
+        '<div class="pc-kicker">क्लिनिक स्टाफ के लिए</div>' +
+        '<div class="pc-clinic">' + escapeHtml(clinic) + '</div>' +
+        '<div class="pc-doc">' + escapeHtml(doc) + '</div>' +
+        '<div class="pc-qrbox">' + qr + '</div>' +
+        '<div class="pc-line">डॉक्टर पैनल — बुकिंग देखें, समय बदलें, ब्लॉक करें</div>' +
+        '<div class="pc-foot"><span>PIN डॉक्टर के पास</span><span>मरीज़ों को न दें</span></div>' +
+        '</div>';
+    }
+    return '<div class="pcard pcard-patient">' +
+      '<div class="pc-kicker">अपॉइंटमेंट</div>' +
+      '<div class="pc-clinic">' + escapeHtml(clinic) + '</div>' +
+      '<div class="pc-doc">' + escapeHtml(doc) + '</div>' +
+      '<div class="pc-rule"></div>' +
+      '<div class="pc-qrbox">' + qr + '</div>' +
+      '<div class="pc-line">QR स्कैन करके अपना समय बुक करें</div>' +
+      '<div class="pc-foot"><span>समय</span><span>' + escapeHtml(hours || '—') + '</span></div>' +
+      '</div>';
+  }
+  function printCards(d) {
+    var view = el('printView');
+    if (!view) return;
+    view.innerHTML = '<div class="pcards">' + cardHTML(d, 'patient') + cardHTML(d, 'staff') + '</div>';
+    document.body.classList.add('printing');
+    setTimeout(function () { window.print(); }, 120);
+  }
+  window.addEventListener('afterprint', function () { document.body.classList.remove('printing'); });
+
+  /* ---------------- roster push (setup → bridge) ---------------- */
+  function rosterPayload() {
+    return doctors().map(function (d) {
+      return {
+        code: docCode(d), name: d.name, clinic: d.clinic, calendarId: d.calendarId,
+        slotMinutes: d.slotMinutes, windows: d.windows, pin: d.pin || ''
+      };
+    });
+  }
+  function pushRoster() {
+    if (!state.cfg.bridgeUrl || !state.cfg.adminKey) return Promise.resolve(null);
+    return bridgePost({
+      action: 'saveDocs', adminKey: state.cfg.adminKey,
+      clinic: state.cfg.clinic, adminEmail: state.cfg.adminEmail, daysAhead: state.cfg.daysAhead,
+      docs: rosterPayload()
+    });
+  }
+
+  /* ---------------- panel PIN (bridge पर जाँच) ---------------- */
+  function adminDocCode() { return docCode(adminDoc()); }
+  function verifyPinLive(pin) {
+    var rg = adminRange();
+    return bridgePost({
+      action: 'panel', code: adminDocCode(), pin: pin,
+      fromISO: rg.from + 'T00:00:00+05:30', toISO: rg.to + 'T23:59:59+05:30'
+    }).then(function (d) { admin.pin = pin; return d; });
   }
 
 })();

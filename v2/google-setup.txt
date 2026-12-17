@@ -1,71 +1,113 @@
-क्लिनिक booking v2 — Google जोड़ने के steps (एक बार)
-=====================================================
+क्लिनिक बुकिंग ऐप — Google सेटअप (v4)
+=====================================
+एक बार का काम. इसमें 20–25 मिनट लगते हैं. इसके बाद हर डॉक्टर का अपना link, अपना QR और
+अपना पैनल होता है — और मरीज़ का calendar/mail असली Google Calendar से चलता है.
 
-यह काम उसी Google account से करें जो क्लिनिक का है (डॉक्टर का Gmail).
-पूरा काम ~5 मिनट. कोई Google Cloud project, कोई billing, कोई verification नहीं.
+आपको चाहिए: एक Google account (क्लिनिक का), हर डॉक्टर का Google Calendar, और एक कंप्यूटर.
 
-1)  इस link को खोलें (उसी Google account से sign in रहें):
-    https://script.google.com/home/projects/create
+--------------------------------------------------------------------
+STEP 1 — bridge script बनाइए
+--------------------------------------------------------------------
+1. script.google.com खोलें → "New project".
+2. बाईं तरफ़ "Code.gs" में जो लिखा है उसे पूरा मिटाएँ.
+3. इस ऐप के साथ दी हुई फ़ाइल clinic-bridge.gs.txt पूरी कॉपी करके वहाँ चिपकाएँ.
+4. ऊपर की तरफ़ यह लाइन है:
+       var ADMIN_KEY = 'BADLO-YE-KEY-1234567890';
+   इसे अपने किसी लंबे, गुप्त शब्द से बदल दें. उदाहरण:
+       var ADMIN_KEY = 'sharma-clinic-9f2b7c41';
+   यही key आगे ऐप के setup में डालनी है. इसे किसी को न दें — यही आपका admin password है.
+5. ऊपर-दाएँ "Save" (या Ctrl+S).
 
-2)  ऊपर "Untitled project" की जगह नाम लिखें:  क्लिनिक booking
+--------------------------------------------------------------------
+STEP 2 — time zone ठीक करें (ज़रूरी)
+--------------------------------------------------------------------
+1. बाईं तरफ़ ⚙ "Project Settings".
+2. "Time zone" → (GMT+05:30) India Standard Time चुनें.
+   (यह न हो तो appointment का समय 5:30 घंटे खिसक जाएगा.)
 
-3)  अंदर जो code पहले से लिखा है (function myFunction() { ... }) उसे पूरा मिटा दें:
-    Ctrl+A फिर Delete.
+--------------------------------------------------------------------
+STEP 3 — deploy करें
+--------------------------------------------------------------------
+1. ऊपर-दाएँ "Deploy" → "New deployment".
+2. "Select type" → "Web app".
+3. Description: clinic bridge.
+4. "Execute as" → Me (अपना account).
+5. "Who has access" → Anyone.  ← यह "Anyone" ही रहना चाहिए, वरना मरीज़ का फ़ोन नहीं जुड़ेगा.
+6. "Deploy" → Google permission माँगेगा → "Authorize access" → अपना account → "Advanced"
+   → "Go to … (unsafe)" → "Allow".
+   (यह स्क्रीन इसलिए आती है क्योंकि यह script आपने ख़ुद बनाई है, Google-verified नहीं है.)
+7. जो Web app URL मिलेगा — https://script.google.com/macros/s/AKfy…/exec — उसे कॉपी कर लें.
 
-4)  इस link से पूरा bridge code copy करें:
-    https://omkumarg.github.io/clinic-appointment-book/v2/clinic-bridge.gs.txt
-    (phone पर: link खोलें → सारा text select करें → Copy)
+--------------------------------------------------------------------
+STEP 4 — हर डॉक्टर का calendar तैयार करें
+--------------------------------------------------------------------
+हर डॉक्टर के calendar के लिए:
+1. Google Calendar खोलें → उस डॉक्टर का calendar → Settings and sharing.
+2. "Share with specific people" → "Add people" → क्लिनिक का Google account डालें.
+3. Permission: "Make changes to events". (सिर्फ़ "See all event details" से booking नहीं बनेगी.)
+4. नीचे "Integrate calendar" में "Calendar ID" कॉपी करें
+   (…@group.calendar.google.com जैसा दिखता है).
 
-5)  Script editor में paste करें → Save (Ctrl+S या 💾).
+--------------------------------------------------------------------
+STEP 5 — ऐप में एक बार का setup
+--------------------------------------------------------------------
+1. अपने फ़ोन में क्लिनिक ऐप खोलें (v2 link) → ऊपर दाएँ ⚙ (setup) दबाएँ.
+2. "1. डॉक्टर": हर डॉक्टर के लिए नाम, मेल में क्लिनिक का नाम, Calendar ID,
+   सुबह/शाम के घंटे, हर slot कितने मिनट, और पैनल PIN (4–6 अंक) भरें.
+   "+ डॉक्टर जोड़ें" से दूसरा/तीसरा डॉक्टर जोड़ें.
+3. "2. क्लिनिक का Google": bridge URL (STEP 3 वाला) डालें → "जोड़ें व जाँचें".
+   हरा "Google जुड़ा है" दिखे तो ठीक है.
+4. "3. Admin ईमेल": वह address जहाँ हर booking की copy जाए.
+5. "4. हर डॉक्टर का link और QR": Admin key (STEP 1 वाली) डालें.
+6. नीचे "सेव करें (Save setup)" दबाएँ. अब डॉक्टर और उनके PIN bridge पर सेव हो गए.
 
-6)  ऊपर दाईं ओर  Deploy  →  New deployment
-    →  ⚙ (Select type)  →  Web app
+--------------------------------------------------------------------
+STEP 6 — हर डॉक्टर का QR निकालें
+--------------------------------------------------------------------
+1. ⚙ setup → "लिंक और QR (Doctor links)".
+2. हर डॉक्टर के लिए दो चीज़ें दिखेंगी:
+   • मरीज़ का QR — काउंटर पर रखने वाला कार्ड. मरीज़ स्कैन करेगा तो सीधे उसी डॉक्टर की
+     booking खुलेगी, कोई setup स्क्रीन नहीं.
+   • स्टाफ का QR — डॉक्टर के पैनल का. यह मरीज़ों को न दें.
+3. "PNG" से QR की तस्वीर डाउनलोड करें, या "प्रिंट कार्ड खोलें" से A4 पर दो कार्ड छापें.
+   छपाई के बाद कार्ड काटकर काउंटर पर रख दें.
 
-7)  ये तीन चीज़ें सेट करें:
-      Description       : v2
-      Execute as        : Me  (आपका Google account)
-      Who has access    : Anyone
-    फिर  Deploy.
+--------------------------------------------------------------------
+STEP 7 — डॉक्टर का पैनल
+--------------------------------------------------------------------
+• डॉक्टर अपने स्टाफ QR को स्कैन करता है → PIN डालता है → उसी की पूरी booking-सूची खुलती है.
+• पैनल में: दिन/हफ़्ता फ़िल्टर, नाम या फ़ोन से खोज, समय बदलें, रद्द करें,
+  लंच/छुट्टी ब्लॉक करें. रद्द या बदलने पर मरीज़ को मेल चला जाता है.
+• PIN भूल जाएँ तो: setup में उस डॉक्टर का PIN बदलकर फिर सेव करें.
 
-8)  "Authorize access" आएगा → अपना Google account चुनें.
-    "Google hasn't verified this app" दिखे तो:
-      Advanced  →  Go to क्लिनिक booking (unsafe)  →  Allow
-    (यही एक approval click है. यह script आपका ही है और आपके ही account में चलता है,
-     इसलिए Google इसे "unverified" दिखाता है — कोई review की ज़रूरत नहीं.)
+--------------------------------------------------------------------
+मेल के बारे में सच
+--------------------------------------------------------------------
+• मेल क्लिनिक के Google account से जाता है. भेजने वाले का नाम उस डॉक्टर/क्लिनिक का
+  दिखता है और reply उसी पते पर जाता है — लेकिन From address दूसरे डॉक्टर का नहीं हो सकता.
+  Google Apps Script में MailApp से किसी और के पते से मेल भेजना मुमकिन नहीं है.
+• Google के free quota में रोज़ काफ़ी मेल जा सकते हैं (लगभग 100/दिन, consumer account).
+  बहुत ज़्यादा booking हो तो Google Workspace लेना पड़ेगा.
 
-9)  अब "Web app URL" दिखेगा — वह copy करें. ऐसा दिखता है:
-      https://script.google.com/macros/s/AKfy.../exec
+--------------------------------------------------------------------
+सुरक्षा — क्या पता होना चाहिए
+--------------------------------------------------------------------
+• मरीज़ का page खुला है, इसलिए bridge का URL किसी को भी दिख सकता है. bridge इसी
+  हिसाब से बना है: बाहर से कोई calendar ID नहीं भेज सकता, किसी और का calendar नहीं पढ़
+  सकता, और बिना PIN किसी मरीज़ की जानकारी या बदलाव तक नहीं पहुँच सकता.
+• बाहर से कोई चाहे तो झूठी booking बना सकता है (नाम/फ़ोन डालकर). इसलिए script में
+  एक दिन में एक डॉक्टर के लिए 40 booking की सीमा रखी है, और PIN पर 10 ग़लत कोशिशों
+  के बाद 15 मिनट का लॉक लगता है. फिर भी: ऐसी booking दिखे तो पैनल से रद्द कर दें.
+• पैनल का PIN "casual lock" है — 4–6 अंक. यह बैंक जैसी सुरक्षा नहीं है.
 
-10) ऐप खोलें → ऊपर दाईं ओर ⚙ (सेटअप) → "Google bridge URL" में वह URL paste करें
-    →  "जोड़ें व जाँचें" दबाएँ.
-    हरे रंग में "Google जुड़ा है" और Calendar का नाम दिख जाए तो काम हो गया.
-
-एक से ज़्यादा डॉक्टर (More than one doctor)
--------------------------------------------
-bridge एक ही रहता है — हर डॉक्टर के लिए अलग script नहीं.
-हर डॉक्टर अपना Google Calendar ऊपर वाले क्लिनिक account के साथ share करता है:
-  Calendar → उस calendar के ⋮ → Settings and sharing
-  → "Share with specific people" → Add people
-  → क्लिनिक account का ईमेल डालें → Permission: "Make changes to events" → Send.
-फिर ऐप के सेटअप में उस डॉक्टर के कार्ड में "Calendar ID" डालें
-(Calendar settings में "Integrate calendar" से ID मिलती है; dropdown में भी दिख जाती है).
-
-मेल किस address से जाता है?
-  हमेशा क्लिनिक के Google account से. भेजने वाले का नाम उस डॉक्टर का होता है
-  और reply-to भी वही डॉक्टर — पर मेल का पता क्लिनिक का ही रहता है.
-  (Google Apps Script किसी दूसरे के address से मेल नहीं भेज सकता.)
-
-जाँच (test)
------------
-• ऐप में कोई खाली समय चुनें → नाम, फ़ोन, अपना ईमेल डालें → "Booking पक्की करें".
-• Doctor के Google Calendar में उस समय event दिखेगा.
-• मरीज़ के ईमेल और admin ईमेल — दोनों पर confirmation मेल आएगा.
-
-ध्यान रखें
-----------
-• यह URL एक चाबी जैसा है — किसी को न दें. बदलना हो तो Deploy → Manage deployments
-  → नया version बनाएँ (पुराना URL बदल जाएगा).
-• Gmail की free limit: ~100 मेल/दिन (सामान्य Gmail account).
-• अलग calendar चाहिए तो script में CALENDAR_ID बदलें
-  ('primary' की जगह उस calendar की ID).
-• Google न जोड़ें तो भी ऐप चलता रहेगा — डेमो मोड में (booking सिर्फ़ उसी फ़ोन में सेव).
+--------------------------------------------------------------------
+कुछ गड़बड़ हो तो
+--------------------------------------------------------------------
+• "bridge ने जवाब नहीं दिया": Deploy में "Who has access: Anyone" जाँचें, और URL के
+  आखिर में /exec है या नहीं.
+• समय 5:30 घंटे खिसका है: STEP 2 (time zone) फिर करें.
+• calendar में event नहीं बना: उस calendar को क्लिनिक के account के साथ
+  "Make changes to events" पर share किया है या नहीं देखें.
+• मेल नहीं गया: admin ईमेल और मरीज़ का ईमेल जाँचें; Apps Script के "Executions" में
+  error दिखेगा.
+• bridge code बदला हो तो "Deploy → Manage deployments → Edit → Version: New version".
