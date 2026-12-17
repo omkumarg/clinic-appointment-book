@@ -40,6 +40,21 @@
     →  "जोड़ें व जाँचें" दबाएँ.
     हरे रंग में "Google जुड़ा है" और Calendar का नाम दिख जाए तो काम हो गया.
 
+एक से ज़्यादा डॉक्टर (More than one doctor)
+-------------------------------------------
+bridge एक ही रहता है — हर डॉक्टर के लिए अलग script नहीं.
+हर डॉक्टर अपना Google Calendar ऊपर वाले क्लिनिक account के साथ share करता है:
+  Calendar → उस calendar के ⋮ → Settings and sharing
+  → "Share with specific people" → Add people
+  → क्लिनिक account का ईमेल डालें → Permission: "Make changes to events" → Send.
+फिर ऐप के सेटअप में उस डॉक्टर के कार्ड में "Calendar ID" डालें
+(Calendar settings में "Integrate calendar" से ID मिलती है; dropdown में भी दिख जाती है).
+
+मेल किस address से जाता है?
+  हमेशा क्लिनिक के Google account से. भेजने वाले का नाम उस डॉक्टर का होता है
+  और reply-to भी वही डॉक्टर — पर मेल का पता क्लिनिक का ही रहता है.
+  (Google Apps Script किसी दूसरे के address से मेल नहीं भेज सकता.)
+
 जाँच (test)
 -----------
 • ऐप में कोई खाली समय चुनें → नाम, फ़ोन, अपना ईमेल डालें → "Booking पक्की करें".
