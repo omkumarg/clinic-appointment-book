@@ -1885,6 +1885,7 @@ button{cursor:pointer}
     loadAdmin();
   }
   function closeAdmin() {
+    closeSheet();
     admin.unlocked = false;
     el('viewAdmin').hidden = true;
     document.querySelector('.nav').style.display = '';
