@@ -1215,6 +1215,7 @@ button{cursor:pointer}
     var note = el('pnote').value.trim();
     var noteEl = el('bookNote');
     noteEl.hidden = true;
+    if (!state.selTime) { noteEl.textContent = 'पहले समय चुनें. (Pick a time first.)'; noteEl.hidden = false; return null; }
     if (name.length < 2) { noteEl.textContent = 'मरीज़ का नाम लिखें. (Enter the patient name.)'; noteEl.hidden = false; return null; }
     if (phone.length !== 10) { noteEl.textContent = '10 अंकों का फ़ोन नंबर डालें. (Enter a 10-digit phone.)'; noteEl.hidden = false; return null; }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { noteEl.textContent = 'ईमेल ठीक नहीं लग रहा. (Email looks wrong.)'; noteEl.hidden = false; return null; }
@@ -1699,6 +1700,7 @@ button{cursor:pointer}
     el('reloadBtn').addEventListener('click', function () { loadSlots(state.selDate); });
     el('dayReload').addEventListener('click', renderDay);
     el('startBookBtn').addEventListener('click', function () {
+      if (!state.selTime) { toast('पहले खाली समय चुनें (pick a slot first)'); return; }
       el('bookWhen').textContent = prettyDate(state.selDate) + ', ' + weekdayOf(state.selDate) + ' · ' + state.selTime + ' बजे';
       el('bookWhere').textContent = shortName(curDoc().name) + ' · ' + curDoc().slotMinutes + ' मिनट · ' +
         (state.mode === 'live' ? 'Google Calendar' : 'डेमो मोड');
