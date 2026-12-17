@@ -3086,6 +3086,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     var okBridge = /^https:\/\//i.test(b) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(b);
     if (!okBridge) b = '';
     LINK.on = true; LINK.code = code; LINK.bridge = b; LINK.panel = String(q.get('panel') || '') === '1';
+    renderLive();               /* मरीज़ के लिंक पर क्लिनिक की हालत वाली पट्टी न दिखे */
     LINK.access = String(q.get('t') || '').trim();
     LINK.day = String(q.get('day') || '').trim();
     state.mode = b ? 'live' : 'demo';
@@ -3315,7 +3316,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       return p ? Math.max(800, Math.min(120000, parseInt(p, 10) || 20000)) : 20000;
     } catch (e) { return 20000; }
   })();
-  var STATUS = { access: '', code: '', date: '', data: null, timer: null, err: '', lastOk: 0, busy: false };
+  var STATUS = { access: '', code: '', date: '', data: null, timer: null, err: '', lastOk: 0, busy: false, rendered: false };
 
   /* ---------------- status (मरीज़) ---------------- */
   function statusParamsFromLink(raw) {
@@ -3334,6 +3335,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     STATUS.date = String(day || '') || istToday();
     STATUS.err = '';
     STATUS.data = null;
+    STATUS.rendered = false;
     try { window.localStorage.setItem(KEY + '.access', STATUS.access); } catch (e) { /* ignore */ }
     setView('mine');
     renderStatus();
@@ -3391,6 +3393,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     }
     var q = STATUS.data;
     var card = text('div', 'card mine-card' + (q.status === 'in_consultation' || q.status === 'called' ? ' is-now' : ''));
+    /* पहली बार ही fade-in — हर 20 सेकंड के poll पर कार्ड फिर से धुँधला न हो */
+    if (STATUS.rendered) card.style.animation = 'none';
 
     var head = text('div', 'mine-head');
     head.appendChild(text('span', 'token-badge', 'नंबर #' + q.token));
@@ -3414,6 +3418,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     }
     card.appendChild(text('p', 'mine-note', 'यह अनुमान है — डॉक्टर के दिन पर निर्भर है. नंबर दिन के क्रम से बदल सकता है.'));
 
+    STATUS.rendered = true;
     if (STATUS.err) card.appendChild(text('p', 'note', STATUS.err));
     else {
       var when = STATUS.lastOk ? new Date(STATUS.lastOk) : null;
