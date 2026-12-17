@@ -55,13 +55,13 @@
   .back-foot{font-size:9pt;opacity:.55;margin:4mm 0 0}
 
   /* ---- card sheet ---- */
-  .onecard{position:absolute;left:15mm;top:80mm;width:180mm;height:118mm;border:1px dashed rgba(18,58,43,.4);border-radius:4mm;padding:11mm;display:flex;gap:11mm;align-items:center}
+  .onecard{position:absolute;left:15mm;top:89mm;width:180mm;height:118mm;border:1px dashed rgba(18,58,43,.4);border-radius:4mm;padding:11mm;display:flex;gap:11mm;align-items:center}
   .onecard .qr{width:66mm;height:66mm}
   .onecard .clinic{font-size:20pt;margin:4mm 0 1mm}
   .onecard .doctor{font-size:12.5pt;margin-bottom:5mm}
   .onecard .scan{font-size:11.5pt;padding:3mm 6mm}
   .onecard .sub{font-size:9.5pt;margin-top:4mm}
-  .cutnote{position:absolute;left:15mm;top:66mm;font-size:9pt;color:rgba(18,58,43,.45)}
+  .cutnote{position:absolute;left:15mm;top:76mm;font-size:9pt;color:rgba(18,58,43,.45)}
   .sheet.staffcard{background:var(--forest);color:var(--cream)}
   .sheet.staffcard .onecard{border-color:rgba(250,247,241,.45)}
   .sheet.staffcard .cutnote{color:rgba(250,247,241,.55)}
@@ -71,17 +71,13 @@
   .sheet.staffcard .qr{background:#fff;padding:3mm;border-radius:2mm}
   .badge{display:inline-block;border:1px solid currentColor;border-radius:2mm;padding:1mm 3mm;font-size:8.5pt;font-weight:600;letter-spacing:.08em;margin-bottom:4mm}
 
-  @page{size:A4 landscape;margin:0}
+  /* @page का size हालत के हिसाब से JS डालता है — टेंट कार्ड landscape, कार्ड शीट portrait */
   @media print{
-    html,body{background:#fff}
+    html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .sheet,.sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .bar{display:none}
     .stage{padding:0;display:block}
-    .sheet{box-shadow:none;page-break-after:always}
-    .sheet.card,.sheet.staffcard{page-break-before:always}
-  }
-  @page cardpage{size:A4 portrait;margin:0}
-  @media print{
-    body.printcard @page{size:A4 portrait;margin:0}
+    .sheet{box-shadow:none}
   }
 </style>
 </head>
@@ -402,6 +398,12 @@
   }
   var kind = (q.get('k') || 'stand').toLowerCase();
   if (kind !== 'card' && kind !== 'staff') kind = 'stand';
+  /* काग़ज़ का साइज़ हालत से — वरना dark card के बगल में सफ़ेद पट्टी छपती है */
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = '@page{size:A4 ' + (kind === 'stand' ? 'landscape' : 'portrait') + ';margin:0}';
+    document.head.appendChild(st);
+  })();
   var clinic = (q.get('c') || 'आपका क्लिनिक').slice(0, 60);
   var doctor = (q.get('n') || '').slice(0, 60);
   var target = (q.get('qr') || '').slice(0, 900);
@@ -451,7 +453,7 @@
     document.getElementById('barTitle').textContent = staff ? 'स्टाफ कार्ड' : 'मरीज़ कार्ड';
     document.getElementById('barSub').textContent = clinic + (doctor ? ' · ' + doctor : '');
     stage.innerHTML =
-      '<div class="sheet ' + (staff ? 'staffcard' : 'card') + '">' +
+      '<div class="sheet card ' + (staff ? 'staffcard' : '') + '">' +
         '<div class="cutnote">छपाई के बाद डैश पर काटें</div>' +
         '<div class="onecard">' +
           '<div class="qr">' + qr + '</div>' +
