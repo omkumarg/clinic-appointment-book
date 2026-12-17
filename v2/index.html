@@ -1458,7 +1458,10 @@ button{cursor:pointer}
     el(id).classList.add('open');
   }
   function closeSheet() {
-    ['bookSheet', 'doneSheet', 'setupSheet'].forEach(function (id) { el(id).classList.remove('open'); });
+    ['bookSheet', 'doneSheet', 'setupSheet', 'pinSheet', 'blockSheet', 'moveSheet'].forEach(function (id) {
+      var s = el(id);
+      if (s) s.classList.remove('open');
+    });
     el('backdrop').classList.remove('open');
   }
 
