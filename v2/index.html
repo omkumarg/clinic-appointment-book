@@ -394,6 +394,43 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   .pcard{break-inside:avoid}
 }
 </style>
+
+<style>
+/* ---------- v5: token, queue, मेरी appointment ---------- */
+.h2{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px;color:#0b1f1c}
+.token-badge{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.01em;color:#0b1f1c;
+  background:#e8f1ee;border-radius:8px;padding:3px 7px;margin-right:6px;white-space:nowrap}
+.bk .token-badge{flex:0 0 auto;margin-right:0;align-self:flex-start}
+.st-chip{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:3px 8px;margin-top:6px}
+.st-confirmed{background:#eef4f2;color:#3c4a46}
+.st-in_progress{background:#0f6f60;color:#fff}
+.st-done{background:#e8ede9;color:#5c6660}
+.st-cancelled{background:#fdecea;color:#a4342a}
+.queue-row{display:flex;gap:8px;margin:0 0 8px}
+.q-late-row{flex-wrap:wrap;align-items:center}
+.q-label{font-size:12px;color:#6b7570;margin-right:2px}
+.qbtn{flex:1 1 auto;font:inherit;font-size:13px;font-weight:600;padding:10px 12px;border-radius:12px;
+  border:1px solid rgba(11,31,28,.16);background:#fff;color:#0b1f1c;cursor:pointer}
+.qbtn:active{transform:translateY(1px)}
+.qbtn-main{background:#0b1f1c;color:#faf7f1;border-color:#0b1f1c}
+.qbtn-sm{flex:0 0 auto;font-size:12px;font-weight:500;padding:7px 10px;border-radius:10px}
+.qbtn[aria-pressed="true"]{background:#fdf3e3;border-color:#c98b2b;color:#7a4d05}
+.day-status{font-size:12px;color:#6b7570;margin:0 0 12px}
+.day-status.warn{color:#8a5a06;font-weight:600}
+.mine-card{margin:0 0 12px}
+.mine-card.is-now{border-color:#0f6f60;box-shadow:0 0 0 2px rgba(15,111,96,.12)}
+.mine-card.is-cancelled{opacity:.72}
+.mine-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mine-when{font-size:15px;font-weight:600;color:#0b1f1c}
+.mine-doc{font-size:13px;color:#6b7570;margin-top:2px}
+.mine-line{font-size:14px;line-height:1.45;color:#22322e;margin:8px 0 0}
+.mine-line.strong{font-weight:600;color:#0f6f60}
+.mine-line.warn{color:#8a5a06;font-weight:600}
+.mine-line.muted{color:#6b7570}
+.mine-note{font-size:11px;color:#8b948f;margin:6px 0 0}
+.switch-row{display:flex;align-items:center;gap:8px;font-size:14px;color:#22322e}
+.switch-row input{width:18px;height:18px}
+</style>
 </head>
 <body>
 <div class="app">
@@ -463,6 +500,19 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   </section>
 </div>
 
+<section id="viewMine" hidden>
+  <h2 class="h2">मेरी appointment</h2>
+  <p class="mini">वही फ़ोन नंबर डालें जिससे booking की थी. (Enter the phone you booked with.)</p>
+  <div class="field" style="margin:10px 0 8px">
+    <label for="minePhone">फ़ोन नंबर (Phone)</label>
+    <input id="minePhone" type="tel" inputmode="numeric" autocomplete="off" placeholder="98765 00013">
+  </div>
+  <button class="btn-primary" id="mineGo" type="button">देखें (Show my appointment)</button>
+  <p class="note" id="mineNote" hidden></p>
+  <div id="mineList" style="margin-top:14px"></div>
+  <p class="mini" id="mineReminder" hidden></p>
+</section>
+
 <nav class="nav" role="tablist" aria-label="मुख्य (Main)">
   <button type="button" id="navBook" aria-pressed="true" role="tab">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M8 3v4M16 3v4M3 11h18"></path></svg>
@@ -471,6 +521,10 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   <button type="button" id="navDay" aria-pressed="false" role="tab">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
     आज
+  </button>
+  <button type="button" id="navMine" aria-pressed="false" role="tab">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"></circle><path d="M5 20c1.6-3.4 4-5 7-5s5.4 1.6 7 5"></path></svg>
+    मेरी
   </button>
 </nav>
 
@@ -584,6 +638,24 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
         <button class="btn-sm" id="openLinksBtn" type="button">लिंक और QR (Doctor links)</button>
       </div>
 
+      <div class="setup-block">
+        <h3>5. याद दिलाने वाला मेल (Reminder)</h3>
+        <p>Appointment से पहले मरीज़ को एक मेल जाता है — एक ही बार.</p>
+        <label class="switch-row"><input type="checkbox" id="sRemindOn"> याद दिलाने वाला मेल भेजें</label>
+        <div class="field" style="margin:10px 0 0">
+          <label for="sRemindHours">कितने घंटे पहले</label>
+          <select id="sRemindHours">
+            <option value="1">1 घंटा</option>
+            <option value="2">2 घंटे</option>
+            <option value="3">3 घंटे</option>
+            <option value="4">4 घंटे</option>
+            <option value="6">6 घंटे</option>
+            <option value="12">12 घंटे</option>
+            <option value="24">24 घंटे</option>
+          </select>
+        </div>
+      </div>
+
       <datalist id="calList"></datalist>
 
       <p class="footnote" style="margin:4px 0 8px">सेटअप इस फ़ोन में ही सेव होता है. (Setup is saved on this device.)</p>
@@ -611,6 +683,19 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   </div>
 
   <div class="chips" id="adminDocs" style="margin-bottom:10px"></div>
+
+  <div class="queue-row">
+    <button class="qbtn qbtn-main" id="qNext" type="button">अगला मरीज़ बुलाएँ</button>
+    <button class="qbtn" id="qPause" type="button" aria-pressed="false">queue रोकें</button>
+  </div>
+  <div class="queue-row q-late-row">
+    <span class="q-label">डॉक्टर लेट:</span>
+    <button class="qbtn qbtn-sm" type="button" data-late="10">10 मिनट</button>
+    <button class="qbtn qbtn-sm" type="button" data-late="20">20 मिनट</button>
+    <button class="qbtn qbtn-sm" type="button" data-late="30">30 मिनट</button>
+    <button class="qbtn qbtn-sm" id="qLateClear" type="button">ठीक है</button>
+  </div>
+  <p class="day-status" id="adminDayStatus">queue चल रही है</p>
 
   <div class="seg admin-seg" role="group" aria-label="दायरा (Range)">
     <button type="button" id="fDay" aria-pressed="true">दिन</button>
@@ -1082,6 +1167,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     bridgeUrl: '',
     pin: '',
     adminKey: '',
+    reminderOn: true,
+    reminderHours: 3,
     windows: [{ from: '09:00', to: '12:00' }, { from: '17:00', to: '19:00' }],
     slotMinutes: 20,
     daysAhead: 7,
@@ -1756,6 +1843,10 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       steps.appendChild(li);
     }
     step(!!(res.eventId || res.id), 'Calendar event', res.demo ? 'डेमो (असली नहीं)' : 'डॉक्टर के calendar में जुड़ गया');
+    if (res.token) {
+      step(true, 'टोकन #' + res.token,
+        res.ahead > 0 ? ('आपसे पहले ' + res.ahead + ' मरीज़') : 'आपकी बारी पहले');
+    }
     var patientMail = ctx.mails.filter(function (m) { return m.to === (p.email || ''); })[0];
     if (patientMail) {
       var r1 = sent[patientMail.to];
@@ -1880,6 +1971,9 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   /* ---------------- setup ---------------- */
   function fillSetup() {
     el('sBridge').value = state.cfg.bridgeUrl || '';
+    if (el('sAdminKey')) el('sAdminKey').value = state.cfg.adminKey || '';
+    if (el('sRemindOn')) el('sRemindOn').checked = !!state.cfg.reminderOn;
+    if (el('sRemindHours')) el('sRemindHours').value = String(state.cfg.reminderHours || 3);
     el('sAdmin').value = state.cfg.adminEmail || '';
     renderDocsEditor();
     paintGoogleState();
@@ -2030,6 +2124,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     readDocsEditor();
     state.cfg.adminEmail = el('sAdmin').value.trim();
     if (el('sAdminKey')) state.cfg.adminKey = el('sAdminKey').value.trim();
+    if (el('sRemindOn')) state.cfg.reminderOn = !!el('sRemindOn').checked;
+    if (el('sRemindHours')) state.cfg.reminderHours = parseInt(el('sRemindHours').value, 10) || 3;
     var url = el('sBridge').value.trim();
     if (url !== (state.cfg.bridgeUrl || '')) state.cfg.bridgeUrl = url;
     saveStore();
@@ -2120,8 +2216,10 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     state.view = v;
     el('viewBook').hidden = v !== 'book';
     el('viewDay').hidden = v !== 'day';
+    if (el('viewMine')) el('viewMine').hidden = v !== 'mine';
     el('navBook').setAttribute('aria-pressed', String(v === 'book'));
     el('navDay').setAttribute('aria-pressed', String(v === 'day'));
+    if (el('navMine')) el('navMine').setAttribute('aria-pressed', String(v === 'mine'));
     if (v === 'day') renderDay();
   }
 
@@ -2179,6 +2277,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     state.selDate = istToday();
     bind();
     initAdmin();
+    initMine();
     fillSetup();
     renderDates();
     renderMode();
@@ -2203,6 +2302,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     loading: false,
     pinMode: 'enter',   /* enter | set | reset */
     pin: '',            /* इस सत्र का PIN — bridge हर call पर जाँचता है */
+    day: { state: 'ok', lateMinutes: 0 },
     pinTarget: null,
     moveItem: null,
     moveDate: null,
@@ -2378,6 +2478,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     var isAppt = !!meta || /^Appointment\s*[—–-]/i.test(title);
     return {
       id: ev.id,
+      token: meta && meta.token ? Number(meta.token) : 0,
+      status: (meta && meta.status) || 'confirmed',
       kind: isBlock(ev.description) ? 'block' : (isAppt ? 'booking' : 'other'),
       blockKind: isBlock(ev.description) ? blockKind(ev.description) : '',
       date: s.date,
@@ -2455,10 +2557,13 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       action: 'panel',
       code: docCode(adoc),
       pin: admin.pin,
+      day: (admin.filter === 'day' ? admin.date : istToday()),
       fromISO: rg.from + 'T00:00:00+05:30',
       toISO: rg.to + 'T23:59:59+05:30'
     }).then(function (d) {
       admin.loading = false;
+      admin.day = d.day || { state: 'ok', lateMinutes: 0 };
+      paintDayStatus();
       paintAdmin((d.events || []).map(itemFromEvent).filter(Boolean));
     }).catch(function (err) {
       admin.loading = false;
@@ -2480,6 +2585,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     var shown = items.filter(function (it) { return matchesQuery(it, q); })
       .sort(function (a, b) {
         if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        if (a.kind === 'booking' && b.kind === 'booking' && a.token && b.token && a.token !== b.token) return a.token - b.token;
         return a.time < b.time ? -1 : 1;
       });
     var bookings = shown.filter(function (i) { return i.kind === 'booking'; }).length;
@@ -2497,6 +2603,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     shown.forEach(function (it) {
       var card = text('div', 'card' + (it.kind === 'block' ? ' bk-block' : ''));
       var head = text('div', 'bk');
+      if (it.kind === 'booking' && it.token) head.appendChild(text('div', 'token-badge', '#' + it.token));
       var t = text('div', 'bk-time', it.time);
       if (it.endTime) t.appendChild(text('small', null, it.endTime));
       head.appendChild(t);
@@ -2508,6 +2615,9 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       if (it.reason) metaBits.push(it.reason);
       metaBits.push(prettyDate(it.date));
       main.appendChild(text('div', 'bk-meta', metaBits.join(' · ')));
+      if (it.kind === 'booking' && it.status && it.status !== 'confirmed') {
+        main.appendChild(text('span', 'st-chip st-' + it.status, STATUS_LABEL[it.status] || it.status));
+      }
       head.appendChild(main);
       card.appendChild(head);
 
@@ -3148,6 +3258,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     return bridgePost({
       action: 'saveDocs', adminKey: state.cfg.adminKey,
       clinic: state.cfg.clinic, adminEmail: state.cfg.adminEmail, daysAhead: state.cfg.daysAhead,
+      reminderOn: !!state.cfg.reminderOn, reminderHours: state.cfg.reminderHours || 3,
       docs: rosterPayload()
     });
   }
@@ -3160,6 +3271,195 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       action: 'panel', code: adminDocCode(), pin: pin,
       fromISO: rg.from + 'T00:00:00+05:30', toISO: rg.to + 'T23:59:59+05:30'
     }).then(function (d) { admin.pin = pin; return d; });
+  }
+  /* ================= v5: token, queue, मेरी appointment ================= */
+  var STATUS_LABEL = {
+    confirmed: 'पक्का',
+    in_progress: 'अभी अंदर',
+    done: 'हो गया',
+    cancelled: 'रद्द'
+  };
+  var mine = { loading: false, items: [], reminder: null, day: null };
+
+  function minePhone() { return digitsOf((el('minePhone') || {}).value || '').slice(0, 10); }
+
+  function mineShow() {
+    var ph = minePhone();
+    var note = el('mineNote');
+    note.hidden = true;
+    if (ph.length !== 10) {
+      note.textContent = '10 अंकों का फ़ोन नंबर डालें. (Enter the 10-digit phone you booked with.)';
+      note.hidden = false;
+      return;
+    }
+    try { window.localStorage.setItem(KEY + '.phone', ph); } catch (e) { /* ignore */ }
+    mine.loading = true;
+    renderMine();
+    if (state.mode !== 'live') {
+      /* डेमो: इस फ़ोन में सेव bookings */
+      var items = (state.demo.bookings || []).filter(function (b) { return digitsOf(b.phone) === ph; })
+        .map(function (b, i) {
+          return {
+            id: b.id, date: b.date, time: b.time, endTime: '',
+            token: b.token || (i + 1), status: b.status || 'confirmed', ahead: 0,
+            day: { state: 'ok', lateMinutes: 0 }
+          };
+        });
+      mine.items = items;
+      mine.loading = false;
+      renderMine();
+      return;
+    }
+    bridgePost({ action: 'mine', code: docCode(curDoc()), phone: ph }).then(function (d) {
+      mine.items = (d.items || []);
+      mine.reminder = d.reminder || null;
+      mine.loading = false;
+      renderMine();
+    }).catch(function (err) {
+      mine.loading = false;
+      mine.items = [];
+      renderMine();
+      var n = el('mineNote');
+      n.hidden = false;
+      n.textContent = 'नहीं देख पाए: ' + errText(err);
+    });
+  }
+
+  function dayStateText(day) {
+    if (!day) return '';
+    if (day.state === 'paused') return 'queue अभी रुकी हुई है';
+    if (day.state === 'late' && day.lateMinutes) return 'डॉक्टर अभी ' + day.lateMinutes + ' मिनट लेट चल रहे हैं';
+    return '';
+  }
+
+  function renderMine() {
+    var box = el('mineList');
+    if (!box) return;
+    clear(box);
+    var rem = el('mineReminder');
+    if (rem) {
+      if (mine.reminder && mine.reminder.on) {
+        rem.hidden = false;
+        rem.textContent = 'Appointment से ' + mine.reminder.hours + ' घंटे पहले ईमेल पर याद दिलाया जाएगा.';
+      } else {
+        rem.hidden = true;
+      }
+    }
+    if (mine.loading) {
+      box.appendChild(text('p', 'mini', 'देख रहे हैं…'));
+      return;
+    }
+    if (!mine.items.length) {
+      var e = text('div', 'empty');
+      e.appendChild(text('p', 'empty-title', 'इस नंबर से कोई appointment नहीं'));
+      e.appendChild(text('p', 'empty-sub', 'फ़ोन नंबर जाँचें, या नई booking करें.'));
+      box.appendChild(e);
+      return;
+    }
+    mine.items.forEach(function (it) {
+      var card = text('div', 'card mine-card' + (it.status === 'in_progress' ? ' is-now' : '') + (it.status === 'cancelled' ? ' is-cancelled' : ''));
+      var head = text('div', 'mine-head');
+      if (it.token) head.appendChild(text('span', 'token-badge', 'टोकन #' + it.token));
+      head.appendChild(text('span', 'st-chip st-' + (it.status || 'confirmed'), STATUS_LABEL[it.status] || 'पक्का'));
+      card.appendChild(head);
+
+      card.appendChild(text('div', 'mine-when', prettyDate(it.date) + ' · ' + weekdayOf(it.date) + ' · ' + it.time + ' बजे'));
+      card.appendChild(text('div', 'mine-doc', shortName(curDoc().name)));
+
+      if (it.status === 'cancelled') {
+        card.appendChild(text('p', 'mine-line muted', 'यह appointment रद्द हो गई है.'));
+      } else if (it.status === 'done') {
+        card.appendChild(text('p', 'mine-line muted', 'यह appointment पूरी हो गई.'));
+      } else if (it.day && it.day.state === 'paused') {
+        card.appendChild(text('p', 'mine-line warn', 'queue अभी रुकी हुई है — डॉक्टर शुरू होते ही आपकी बारी आएगी.'));
+        card.appendChild(text('p', 'mine-note', 'यह अनुमान है — डॉक्टर के समय पर निर्भर है.'));
+      } else {
+        var ds = dayStateText(it.day);
+        if (ds) card.appendChild(text('p', 'mine-line warn', ds));
+        if (it.status === 'in_progress') {
+          card.appendChild(text('p', 'mine-line strong', 'अभी आपकी बारी है.'));
+        } else if (it.ahead > 0) {
+          card.appendChild(text('p', 'mine-line', 'आपसे पहले ' + it.ahead + ' मरीज़ हैं.'));
+        } else {
+          card.appendChild(text('p', 'mine-line strong', 'अगली बारी आपकी है.'));
+        }
+        card.appendChild(text('p', 'mine-note', 'यह अनुमान है — डॉक्टर के समय पर निर्भर है.'));
+      }
+      box.appendChild(card);
+    });
+  }
+
+  function openMine() {
+    var saved = '';
+    try { saved = window.localStorage.getItem(KEY + '.phone') || ''; } catch (e) { saved = ''; }
+    if (saved && el('minePhone') && !el('minePhone').value) el('minePhone').value = saved;
+    setView('mine');
+    if (minePhone().length === 10) mineShow();
+  }
+
+  /* ---------------- panel queue ---------------- */
+  function queueDate() { return admin.filter === 'day' ? admin.date : istToday(); }
+  function queuePost(op, extra) {
+    var body = { action: 'queue', code: adminDocCode(), pin: admin.pin, date: queueDate(), op: op };
+    if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
+    return bridgePost(body);
+  }
+  function queueRun(op, extra, label) {
+    var st = el('adminDayStatus');
+    if (st) { st.hidden = false; st.textContent = (label || '') + '…'; }
+    return queuePost(op, extra).then(function (d) {
+      if (d && d.day) admin.day = d.day;
+      paintDayStatus();
+      loadAdmin();
+      toast(op === 'next'
+        ? (d && d.currentToken ? 'टोकन #' + d.currentToken + ' अंदर' : 'सूची पूरी')
+        : (label || 'ठीक'));
+    }).catch(function (err) {
+      paintDayStatus();
+      toast('नहीं हो पाया: ' + errText(err));
+    });
+  }
+  function paintDayStatus() {
+    var box = el('adminDayStatus');
+    if (!box) return;
+    var d = admin.day || { state: 'ok', lateMinutes: 0 };
+    var bits = [];
+    if (d.state === 'late' && d.lateMinutes) bits.push('डॉक्टर ' + d.lateMinutes + ' मिनट लेट');
+    if (d.state === 'paused') bits.push('queue रुकी हुई');
+    var when = prettyDate(queueDate()) + ' (' + weekdayOf(queueDate()) + ')';
+    box.textContent = 'queue · ' + when + ' — ' + (bits.length ? bits.join(' · ') : 'चल रही है');
+    box.className = 'day-status' + (bits.length ? ' warn' : '');
+    var pb = el('qPause');
+    if (pb) {
+      pb.setAttribute('aria-pressed', String(d.state === 'paused'));
+      pb.textContent = d.state === 'paused' ? 'queue चालू करें' : 'queue रोकें';
+    }
+  }
+
+  function initMine() {
+    if (el('navMine')) el('navMine').addEventListener('click', openMine);
+    if (el('mineGo')) el('mineGo').addEventListener('click', mineShow);
+    if (el('minePhone')) {
+      el('minePhone').addEventListener('input', function () {
+        var d = digitsOf(this.value).slice(0, 10);
+        this.value = d.length <= 5 ? d : d.slice(0, 5) + ' ' + d.slice(5);
+      });
+      el('minePhone').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') mineShow();
+      });
+    }
+    if (el('qNext')) el('qNext').addEventListener('click', function () { queueRun('next', null, 'अगला मरीज़'); });
+    if (el('qPause')) el('qPause').addEventListener('click', function () {
+      var paused = (admin.day && admin.day.state === 'paused');
+      queueRun(paused ? 'resume' : 'pause', null, paused ? 'queue चालू' : 'queue रोकी');
+    });
+    if (el('qLateClear')) el('qLateClear').addEventListener('click', function () { queueRun('clearLate', null, 'ठीक है'); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-late]'), function (b) {
+      b.addEventListener('click', function () {
+        var m = Number(b.getAttribute('data-late')) || 10;
+        queueRun('late', { minutes: m }, 'डॉक्टर ' + m + ' मिनट लेट');
+      });
+    });
   }
 
 })();

@@ -18,7 +18,7 @@
  *  4. मिला हुआ /exec URL ऐप के setup में डालें, फिर "Doctor links" से हर doctor का link/QR निकालें.
  */
 
-var VERSION = 'v4';
+var VERSION = 'v5';
 
 /* ===== यह लाइन बदलें — कोई लंबा, गुप्त शब्द ===== */
 var ADMIN_KEY = 'BADLO-YE-KEY-1234567890';
@@ -30,6 +30,45 @@ var PIN_MAX_FAILS = 10;
 var PIN_LOCK_MINUTES = 15;
 
 var PROPS = PropertiesService.getScriptProperties();
+
+/* ---- एक दिन का queue हाल (हर doctor, हर तारीख़) ---- */
+function dayKey_(code, date) { return 'ST_' + code + '_' + date; }
+function getDay_(code, date) {
+  var raw = PROPS.getProperty(dayKey_(code, date)), st = null;
+  try { st = raw ? JSON.parse(raw) : null; } catch (e) { st = null; }
+  if (!st || typeof st !== 'object') st = {};
+  if (!st.state) st.state = 'ok';           /* ok | late | paused */
+  st.lateMinutes = Number(st.lateMinutes) || 0;
+  return st;
+}
+function setDay_(code, date, st) { PROPS.setProperty(dayKey_(code, date), JSON.stringify(st)); }
+
+/* ---- event के description में meta बदलना (status, token, reminder) ---- */
+function setEventMeta_(ev, patch) {
+  var desc = ev.getDescription() || '';
+  var base = desc.split('[[clinic]]')[0];
+  var meta = metaOf_(desc) || {};
+  Object.keys(patch).forEach(function (k) { meta[k] = patch[k]; });
+  ev.setDescription(base + '[[clinic]]' + JSON.stringify(meta));
+  return meta;
+}
+
+/* ---- रद्द हुई booking का निशान (मरीज़ को "रद्द" दिखे) ---- */
+function tombstones_(code) {
+  var raw = PROPS.getProperty('CANC_' + code), list = [];
+  try { list = raw ? JSON.parse(raw) : []; } catch (e) { list = []; }
+  var cut = Date.now() - 14 * 24 * 3600 * 1000;
+  return list.filter(function (t) { return t && t.at && t.at > cut; });
+}
+function addTombstone_(code, rec) {
+  var list = tombstones_(code);
+  list.push(rec);
+  PROPS.setProperty('CANC_' + code, JSON.stringify(list.slice(-200)));
+}
+function reminderInfo_() {
+  var r = roster_();
+  return { on: !!(r.reminder && r.reminder.on), hours: Number(r.reminder && r.reminder.hours) || 3 };
+}
 
 /* ---------------- storage ---------------- */
 function roster_() {
@@ -281,6 +320,7 @@ function route_(req) {
       docs.push(doc);
     });
     r.docs = docs;
+    r.reminder = { on: !!req.reminderOn, hours: Math.max(1, Math.min(48, Number(req.reminderHours) || 3)) };
     saveRoster_(r);
     return { ok: true, version: VERSION, codes: docs.map(function (d) { return d.code; }) };
   }
@@ -290,6 +330,7 @@ function route_(req) {
     var rr = roster_();
     return {
       ok: true, clinic: rr.clinic, adminEmail: rr.adminEmail, daysAhead: rr.daysAhead,
+      reminder: reminderInfo_(),
       docs: rr.docs.map(function (d) {
         return { code: d.code, name: d.name, clinic: d.clinic, calendarId: d.calendarId, email: d.email, slotMinutes: d.slotMinutes, windows: d.windows, hasPin: !!d.pinHash };
       })
@@ -301,7 +342,7 @@ function route_(req) {
     var d1 = docByCode_(req.code);
     if (!d1) throw new Error('NO_DOCTOR');
     var rr1 = roster_();
-    return { ok: true, version: VERSION, tz: rr1.tz, daysAhead: rr1.daysAhead, doctor: publicDoc_(d1), clinic: rr1.clinic };
+    return { ok: true, version: VERSION, tz: rr1.tz, daysAhead: rr1.daysAhead, doctor: publicDoc_(d1), clinic: rr1.clinic, reminder: reminderInfo_() };
   }
 
   /* ---- public: सिर्फ़ व्यस्त समय ---- */
@@ -312,7 +353,7 @@ function route_(req) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new Error('BAD_DATE');
     return {
       ok: true, date: iso, busy: busyRanges_(d2, iso),
-      doctor: publicDoc_(d2), tz: roster_().tz, daysAhead: roster_().daysAhead
+      doctor: publicDoc_(d2), tz: roster_().tz, daysAhead: roster_().daysAhead, reminder: reminderInfo_()
     };
   }
 
@@ -347,9 +388,12 @@ function route_(req) {
 
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
-    var ev = null;
+    var ev = null, tokenNo = 0;
     try {
       if (!isFree_(d3, date, startMin, startMin + slot)) throw new Error('SLOT_TAKEN');
+      var tkey = 'TOK_' + d3.code + '_' + date;
+      tokenNo = Number(PROPS.getProperty(tkey) || '0') + 1;
+      PROPS.setProperty(tkey, String(tokenNo));
       var cal = calOf_(d3);
       var title = 'Appointment — ' + shortName_(patient.name) + ' (' + patient.phone + ')';
       var desc = 'डॉक्टर: ' + shortName_(d3.name) +
@@ -359,7 +403,7 @@ function route_(req) {
         '\n\nक्लिनिक booking app से बना.' +
         '\n[[clinic]]' + JSON.stringify({
           name: patient.name, phone: patient.phone, email: patient.email, reason: patient.note,
-          slot: slot, doctor: shortName_(d3.name)
+          slot: slot, doctor: shortName_(d3.name), token: tokenNo, status: 'confirmed'
         });
       ev = cal.createEvent(title, atMin_(date, startMin), atMin_(date, startMin + slot), { description: desc });
     } finally {
@@ -371,9 +415,21 @@ function route_(req) {
     var mails = bookMails_(d3, { adminEmail: rr3.adminEmail, patientNote: patient.note }, date, time, endTime, patient);
     var sent = mails.map(function (m) { return sendMail_(d3, m.to, m.subject, m.html, d3.clinic); });
 
+    var ahead = 0;
+    try {
+      var dayList = calOf_(d3).getEvents(atMin_(date, 0), atMin_(date, 24 * 60 - 1));
+      dayList.forEach(function (e2) {
+        var m2 = metaOf_(e2.getDescription());
+        if (!m2 || !m2.token || m2.token >= tokenNo) return;
+        if (m2.status === 'done' || m2.status === 'cancelled') return;
+        ahead++;
+      });
+    } catch (e3) { ahead = 0; }
+
     return {
       ok: true, id: ev.getId(), date: date, time: time, endTime: endTime,
-      doctor: publicDoc_(d3), mails: sent
+      doctor: publicDoc_(d3), mails: sent, token: tokenNo, ahead: ahead,
+      day: getDay_(d3.code, date), reminder: reminderInfo_()
     };
   }
 
@@ -389,7 +445,7 @@ function route_(req) {
       var fromISO = String(req.fromISO || (todayISO_() + 'T00:00:00+05:30'));
       var toISO = String(req.toISO || (todayISO_() + 'T23:59:59+05:30'));
       var evs = cal4.getEvents(new Date(fromISO), new Date(toISO));
-      return { ok: true, events: evs.map(eventOut_), doctor: publicDoc_(d4) };
+      return { ok: true, events: evs.map(eventOut_), doctor: publicDoc_(d4), day: getDay_(d4.code, String(req.day || todayISO_())) };
     }
     if (action === 'cancel') {
       var calC = calOf_(d4);
@@ -399,6 +455,10 @@ function route_(req) {
       var stC = evC.getStartTime();
       var dateC = stC.getFullYear() + '-' + pad2_(stC.getMonth() + 1) + '-' + pad2_(stC.getDate());
       var timeC = hhmm_(stC);
+      addTombstone_(d4.code, {
+        id: evC.getId(), date: dateC, time: timeC, at: Date.now(),
+        token: (metaC && metaC.token) || 0, phone: (metaC && metaC.phone) || '', status: 'cancelled'
+      });
       evC.deleteEvent();
       var sentC = [];
       if (metaC && metaC.email) {
@@ -455,7 +515,175 @@ function route_(req) {
     }
   }
 
+  /* ---- मरीज़: अपनी appointment (सिर्फ़ फ़ोन नंबर से) ---- */
+  if (action === 'mine') {
+    var dm = docByCode_(req.code);
+    if (!dm) throw new Error('NO_DOCTOR');
+    var ph = digits_(req.phone).slice(0, 10);
+    if (ph.length !== 10) throw new Error('PHONE_REQUIRED');
+    var rk = 'MINE_' + dm.code + '_' + ph;
+    var seen = Number(PROPS.getProperty(rk) || '0');
+    if (seen > 400) throw new Error('TOO_MANY');
+    PROPS.setProperty(rk, String(seen + 1));
+
+    var todayM = todayISO_();
+    var calM = calOf_(dm);
+    var evsM = calM.getEvents(atMin_(todayM, 0), atMin_(addDaysISO_(todayM, 14), 24 * 60 - 1));
+    var perDay = {}, mine = [];
+    evsM.forEach(function (ev) {
+      var meta = metaOf_(ev.getDescription());
+      if (!meta) return;
+      var st = ev.getStartTime();
+      var ds = st.getFullYear() + '-' + pad2_(st.getMonth() + 1) + '-' + pad2_(st.getDate());
+      (perDay[ds] = perDay[ds] || []).push(meta);
+      if (meta.phone !== ph) return;
+      mine.push({
+        id: ev.getId(), date: ds, time: hhmm_(st), endTime: hhmm_(ev.getEndTime()),
+        token: Number(meta.token) || 0, status: meta.status || 'confirmed'
+      });
+    });
+    /* रद्द हुई bookings भी दिखें */
+    tombstones_(dm.code).forEach(function (t) {
+      if (t.phone !== ph) return;
+      mine.push({ id: t.id, date: t.date, time: t.time, endTime: '', token: Number(t.token) || 0, status: 'cancelled' });
+    });
+    mine.forEach(function (it) {
+      var list = perDay[it.date] || [];
+      var ahead = 0;
+      list.forEach(function (m) {
+        if (!m.token || m.token >= it.token) return;
+        if (m.status === 'done' || m.status === 'cancelled') return;
+        ahead++;
+      });
+      it.ahead = it.status === 'cancelled' ? 0 : ahead;
+      it.day = getDay_(dm.code, it.date);
+    });
+    mine.sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
+    return {
+      ok: true, doctor: publicDoc_(dm), clinic: roster_().clinic, reminder: reminderInfo_(),
+      items: mine.slice(0, 20)
+    };
+  }
+
+  /* ---- डॉक्टर: queue के बटन ---- */
+  if (action === 'queue') {
+    var dq = docByCode_(req.code);
+    if (!dq) throw new Error('NO_DOCTOR');
+    checkPin_(dq, String(req.pin || ''));
+    var dateQ = String(req.date || todayISO_());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateQ)) throw new Error('BAD_DATE');
+    var st = getDay_(dq.code, dateQ);
+    var op = String(req.op || '');
+
+    if (op === 'late') {
+      st.state = 'late';
+      st.lateMinutes = Math.max(5, Math.min(180, Number(req.minutes) || 10));
+      st.since = Date.now();
+      setDay_(dq.code, dateQ, st);
+      return { ok: true, day: st };
+    }
+    if (op === 'clearLate') {
+      st.state = 'ok'; st.lateMinutes = 0; st.since = Date.now();
+      setDay_(dq.code, dateQ, st);
+      return { ok: true, day: st };
+    }
+    if (op === 'pause') {
+      st.state = 'paused'; st.since = Date.now();
+      setDay_(dq.code, dateQ, st);
+      return { ok: true, day: st };
+    }
+    if (op === 'resume') {
+      st.state = st.lateMinutes > 0 ? 'late' : 'ok'; st.since = Date.now();
+      setDay_(dq.code, dateQ, st);
+      return { ok: true, day: st };
+    }
+    if (op === 'next') {
+      var calQ = calOf_(dq);
+      var listQ = calQ.getEvents(atMin_(dateQ, 0), atMin_(dateQ, 24 * 60 - 1));
+      var appts = [];
+      listQ.forEach(function (ev) {
+        var m = metaOf_(ev.getDescription());
+        if (!m) return;
+        var s2 = ev.getStartTime();
+        appts.push({ ev: ev, meta: m, min: s2.getHours() * 60 + s2.getMinutes() });
+      });
+      appts.sort(function (a, b) { return a.min - b.min; });
+      var doneTok = 0, nextTok = 0;
+      /* जो अभी अंदर है उसे हो गया */
+      appts.forEach(function (a) {
+        if ((a.meta.status || 'confirmed') === 'in_progress') {
+          setEventMeta_(a.ev, { status: 'done' });
+          doneTok = Number(a.meta.token) || 0;
+          a.meta.status = 'done';
+        }
+      });
+      /* अगला मरीज़ अंदर */
+      for (var i2 = 0; i2 < appts.length; i2++) {
+        var mm = appts[i2].meta.status || 'confirmed';
+        if (mm === 'confirmed') {
+          setEventMeta_(appts[i2].ev, { status: 'in_progress' });
+          nextTok = Number(appts[i2].meta.token) || 0;
+          break;
+        }
+      }
+      return { ok: true, doneToken: doneTok, currentToken: nextTok, day: st };
+    }
+    if (op === 'setStatus') {
+      var calS = calOf_(dq);
+      var evS = calS.getEventById(String(req.eventId || ''));
+      if (!evS) throw new Error('EVENT_NOT_FOUND');
+      var want = String(req.status || '');
+      if (['confirmed', 'in_progress', 'done'].indexOf(want) < 0) throw new Error('BAD_STATUS');
+      setEventMeta_(evS, { status: want });
+      return { ok: true };
+    }
+    throw new Error('BAD_OP');
+  }
+
   throw new Error('UNKNOWN_ACTION');
+}
+
+/* ---------------- याद दिलाने वाला मेल (घंटे-घंटे चलता है) ---------------- */
+function reminders() {
+  var r = roster_();
+  if (!r.reminder || !r.reminder.on) return { ok: true, skipped: 'off' };
+  var hours = Number(r.reminder.hours) || 3;
+  var now = new Date();
+  var till = new Date(now.getTime() + hours * 3600 * 1000);
+  var sent = 0;
+  r.docs.forEach(function (d) {
+    var cal = CalendarApp.getCalendarById(d.calendarId);
+    if (!cal) return;
+    var evs = cal.getEvents(now, till);
+    evs.forEach(function (ev) {
+      var meta = metaOf_(ev.getDescription());
+      if (!meta) return;
+      if (meta.reminderSent) return;                       /* एक ही बार */
+      if (meta.status === 'done' || meta.status === 'cancelled') { setEventMeta_(ev, { reminderSent: 'skip' }); return; }
+      if (!meta.email) { setEventMeta_(ev, { reminderSent: 'no-email' }); return; }
+      var st = ev.getStartTime();
+      var dateS = st.getFullYear() + '-' + pad2_(st.getMonth() + 1) + '-' + pad2_(st.getDate());
+      var html = mailShell_('आपका appointment आने वाला है',
+        '<p style="margin:0 0 10px;font-size:14px">नमस्ते <b>' + esc_(shortName_(meta.name)) + '</b> जी,</p>' +
+        '<p style="margin:0 0 6px;font-size:14px">याद दिलाने के लिए: आपका appointment इस समय है.</p>' +
+        mailRows_([['तारीख़ (Date)', prettyDate_(dateS)], ['समय (Time)', hhmm_(st) + ' बजे'],
+          ['डॉक्टर (Doctor)', shortName_(d.name)], ['टोकन (Token)', String(meta.token || '—')]]) +
+        '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">क्लिनिक पहुँचने पर अपना टोकन बताएँ. समय बदलना हो तो क्लिनिक को बताएँ.</p>');
+      var res = sendMail_(d, meta.email, 'याद दिलाना — ' + prettyDate_(dateS) + ' ' + hhmm_(st) + ' — ' + shortName_(d.clinic), html, d.clinic);
+      setEventMeta_(ev, { reminderSent: (res.ok ? 'sent ' : 'fail ') + new Date().toISOString() });
+      if (res.ok) sent++;
+    });
+  });
+  return { ok: true, sent: sent };
+}
+
+/* एक बार editor से चलाएँ — घंटे-घंटे का trigger बन जाएगा */
+function installReminders() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'reminders') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('reminders').timeBased().everyHours(1).create();
+  return 'reminder trigger लग गया (हर घंटे)';
 }
 
 function doPost(e) {
