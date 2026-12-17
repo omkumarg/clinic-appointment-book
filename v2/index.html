@@ -304,6 +304,38 @@ button{cursor:pointer}
 .grow{flex:1}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent-2);font-size:12px;font-weight:600;text-decoration:underline}
 .footnote a,.mini a{color:var(--accent-2)}
+
+/* ---------- v3 doctor panel ---------- */
+.admin-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 0 10px}
+.admin-title{flex:1;min-width:0}
+.admin-title h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.admin-title p{margin:3px 0 0;font-size:11.5px;color:var(--ink-2)}
+.admin-seg{display:flex;background:#efece9;border-radius:12px;padding:3px;gap:2px}
+.admin-seg button{flex:1;border:0;background:transparent;color:var(--ink-2);min-height:36px;border-radius:9px;font-size:13px;font-weight:600}
+.admin-seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(23,25,28,.12)}
+.admin-datenav{display:flex;align-items:center;gap:10px;margin-top:10px}
+.admin-datenav .btn-sm{padding:0 14px;font-size:16px;line-height:1}
+.admin-datenav span{flex:1;text-align:center;font-size:13px;font-weight:600}
+.admin-actions{display:flex;gap:8px;margin-bottom:14px}
+.admin-actions .btn-sm{flex:1;justify-content:center;min-height:44px}
+.bk{display:flex;gap:12px;align-items:flex-start}
+.bk-time{flex:none;min-width:56px;text-align:center;background:var(--accent-soft);color:var(--accent-2);border-radius:10px;padding:6px 8px;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.bk-time small{display:block;font-size:10px;font-weight:500;color:var(--ink-3);margin-top:2px}
+.bk-main{flex:1;min-width:0}
+.bk-name{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-meta{font-size:12.5px;color:var(--ink-2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.bk-actions .btn-sm{flex:1 1 40%;justify-content:center;min-height:40px}
+.btn-sm.danger{color:var(--danger);border-color:#f0d6d4}
+.bk-block{background:#fdf1dc;border-color:#f6e3bf}
+.bk-block .bk-time{background:#f9e6c6;color:#8a5a00}
+.doc-card{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px;background:var(--paper)}
+.doc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.doc-head b{font-size:13px}
+.doc-card .field label{font-size:11px}
+.doc-card input,.doc-card select{min-height:42px;font-size:14px}
+.panel-note{border:1px solid var(--line);background:#fbfaf9;border-radius:14px;padding:12px;font-size:12px;color:var(--ink-2);line-height:1.5}
+
 @media (prefers-reduced-motion:reduce){.skeleton,.done-mark{animation:none}}
 </style>
 </head>
@@ -324,6 +356,11 @@ button{cursor:pointer}
 
   <!-- ================= BOOK ================= -->
   <section id="viewBook">
+    <div class="field" id="docField" hidden style="margin:0 0 16px">
+      <label id="docLabel2">डॉक्टर चुनें (Choose doctor)</label>
+      <div class="chips" id="docChips" role="group" aria-labelledby="docLabel2"></div>
+    </div>
+
     <div class="section-head">
       <div>
         <h2 class="section-title">तारीख़ चुनें (Pick a date)</h2>
@@ -450,18 +487,16 @@ button{cursor:pointer}
       </button>
     </div>
     <div class="sheet-body">
-      <div class="field">
-        <label for="sClinic">क्लिनिक का नाम (Clinic name)</label>
-        <input id="sClinic" type="text" autocomplete="off">
-      </div>
-      <div class="field">
-        <label for="sDoctor">डॉक्टर का नाम (Doctor name)</label>
-        <input id="sDoctor" type="text" autocomplete="off">
+      <div class="setup-block">
+        <h3>1. डॉक्टर (Doctors)</h3>
+        <p>हर डॉक्टर का अपना calendar, अपने घंटे और अपना slot. नाम वही जो मरीज़ को दिखेगा.</p>
+        <div id="docsList"></div>
+        <button class="btn-sm" id="addDoc" type="button">+ डॉक्टर जोड़ें (Add doctor)</button>
       </div>
 
       <div class="setup-block">
-        <h3>1. डॉक्टर का Google (Doctor's Google)</h3>
-        <p>Doctor के Google account से Calendar पढ़ा जाएगा और confirmation मेल भेजा जाएगा. नीचे वही address दिखेगा जो जुड़ा है.</p>
+        <h3>2. क्लिनिक का Google (Clinic Google)</h3>
+        <p>एक ही Google account पूरे क्लिनिक का bridge चलाता है. हर डॉक्टर अपना Calendar इसी account के साथ share करता है, और मेल इसी account से जाता है (भेजने वाले का नाम उस डॉक्टर का होता है).</p>
         <p class="mini" id="sGoogleState">जाँच हो रही है…</p>
         <div class="field" style="margin:10px 0 8px">
           <label for="sBridge">Google bridge URL (Apps Script web app)</label>
@@ -475,7 +510,7 @@ button{cursor:pointer}
       </div>
 
       <div class="setup-block">
-        <h3>2. Admin ईमेल (Booking copy)</h3>
+        <h3>3. Admin ईमेल (Booking copy)</h3>
         <p>हर booking की एक copy इस address पर जाएगी.</p>
         <div class="field" style="margin:0">
           <label for="sAdmin">Admin email</label>
@@ -483,56 +518,163 @@ button{cursor:pointer}
         </div>
       </div>
 
-      <div class="setup-block">
-        <h3>3. समय (Time slots)</h3>
-        <p>क्लिनिक के खुले घंटे. इनके अंदर ही खाली समय दिखेंगे.</p>
-        <div class="row2">
-          <div class="field" style="margin:0 0 10px">
-            <label for="sMfrom">सुबह से (Morning from)</label>
-            <input id="sMfrom" type="time" value="09:00">
-          </div>
-          <div class="field" style="margin:0 0 10px">
-            <label for="sMto">सुबह तक (to)</label>
-            <input id="sMto" type="time" value="12:00">
-          </div>
-        </div>
-        <div class="row2">
-          <div class="field" style="margin:0 0 10px">
-            <label for="sEfrom">शाम से (Evening from)</label>
-            <input id="sEfrom" type="time" value="17:00">
-          </div>
-          <div class="field" style="margin:0 0 10px">
-            <label for="sEto">शाम तक (to)</label>
-            <input id="sEto" type="time" value="19:00">
-          </div>
-        </div>
-        <div class="row2">
-          <div class="field" style="margin:0">
-            <label for="sSlot">हर slot (minutes)</label>
-            <select id="sSlot">
-              <option value="10">10 मिनट</option>
-              <option value="15">15 मिनट</option>
-              <option value="20" selected>20 मिनट</option>
-              <option value="30">30 मिनट</option>
-              <option value="45">45 मिनट</option>
-              <option value="60">60 मिनट</option>
-            </select>
-          </div>
-          <div class="field" style="margin:0">
-            <label for="sDays">कितने दिन आगे (Days ahead)</label>
-            <select id="sDays">
-              <option value="3">3 दिन</option>
-              <option value="7" selected>7 दिन</option>
-              <option value="14">14 दिन</option>
-            </select>
-          </div>
-        </div>
-      </div>
+      <datalist id="calList"></datalist>
 
       <p class="footnote" style="margin:4px 0 8px">सेटअप इस फ़ोन में ही सेव होता है. (Setup is saved on this device.)</p>
     </div>
     <div class="sheet-foot">
       <button class="btn-primary" id="sSave" type="button">सेव करें (Save setup)</button>
+    </div>
+  </div>
+</section>
+
+
+<!-- ================= DOCTOR PANEL (hidden) ================= -->
+<section id="viewAdmin" hidden>
+  <div class="admin-top">
+    <button class="icon-btn" id="adminBack" type="button" aria-label="वापस (Back)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+    </button>
+    <div class="admin-title">
+      <h2>डॉक्टर पैनल (Doctor panel)</h2>
+      <p id="adminMode">—</p>
+    </div>
+    <button class="icon-btn" id="adminLock" type="button" aria-label="बंद करें (Lock)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+    </button>
+  </div>
+
+  <div class="chips" id="adminDocs" style="margin-bottom:10px"></div>
+
+  <div class="seg admin-seg" role="group" aria-label="दायरा (Range)">
+    <button type="button" id="fDay" aria-pressed="true">दिन</button>
+    <button type="button" id="fWeek" aria-pressed="false">हफ़्ता</button>
+    <button type="button" id="fAll" aria-pressed="false">सब</button>
+  </div>
+
+  <div class="admin-datenav">
+    <button class="btn-sm" id="adminPrev" type="button" aria-label="पिछला (Previous)">‹</button>
+    <span id="adminDateLabel">—</span>
+    <button class="btn-sm" id="adminNext" type="button" aria-label="अगला (Next)">›</button>
+  </div>
+
+  <div class="field" style="margin:12px 0">
+    <input id="adminSearch" type="search" autocomplete="off" placeholder="नाम या फ़ोन से खोजें (search)">
+  </div>
+
+  <div class="admin-actions">
+    <button class="btn-sm primary" id="blockBtn" type="button">समय ब्लॉक करें (Block time)</button>
+    <button class="btn-sm" id="adminReload" type="button">फिर से</button>
+  </div>
+
+  <div class="list" id="adminList"></div>
+  <p class="footnote" id="adminFoot"></p>
+</section>
+
+<!-- ================= PIN ================= -->
+<section class="sheet" id="pinSheet" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <div class="sheet-inner">
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="pinTitle">डॉक्टर पैनल (Doctor panel)</h2>
+      <button class="icon-btn" type="button" data-close aria-label="बंद करें (Close)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="mini" id="pinHint" style="margin-top:0">—</p>
+      <div class="field">
+        <label for="pinInput" id="pinLabel">PIN</label>
+        <input id="pinInput" type="tel" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="4-6 अंक">
+      </div>
+      <p class="note" id="pinNote" hidden></p>
+      <button class="linkbtn" id="pinForgot" type="button">PIN भूल गए? (Forgot PIN)</button>
+      <div id="pinRecover" hidden class="setup-block" style="margin-top:12px">
+        <h3>PIN फिर से सेट करें</h3>
+        <p>PIN याद नहीं? Google bridge URL डालकर नया PIN बना सकते हैं — वह URL ही असली चाबी है. बिना bridge (डेमो मोड) में नीचे वाला बटन दबाएँ, इस फ़ोन में कुछ भी निजी नहीं है.</p>
+        <div class="field" style="margin:0 0 10px">
+          <label for="pinBridge">Google bridge URL</label>
+          <input id="pinBridge" type="url" autocomplete="off" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec">
+        </div>
+        <div class="row2">
+          <button class="btn-sm primary grow" id="pinResetBridge" type="button">URL से reset करें</button>
+          <button class="btn-sm grow" id="pinResetLocal" type="button">इस फ़ोन में reset</button>
+        </div>
+        <p class="mini" id="pinResetNote" hidden></p>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn-primary" id="pinOk" type="button">आगे बढ़ें (Continue)</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BLOCK TIME ================= -->
+<section class="sheet" id="blockSheet" role="dialog" aria-modal="true" aria-labelledby="blockTitle">
+  <div class="sheet-inner">
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="blockTitle">समय ब्लॉक करें (Block time)</h2>
+      <button class="icon-btn" type="button" data-close aria-label="बंद करें (Close)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label for="blkDate">तारीख़ (Date)</label>
+        <input id="blkDate" type="date">
+      </div>
+      <div class="field">
+        <label id="blkKindLabel">क्या है (Reason)</label>
+        <div class="chips" id="blkKinds" role="group" aria-labelledby="blkKindLabel"></div>
+      </div>
+      <div class="row2">
+        <div class="field" style="margin:0 0 10px">
+          <label for="blkFrom">से (From)</label>
+          <input id="blkFrom" type="time" value="13:00">
+        </div>
+        <div class="field" style="margin:0 0 10px">
+          <label for="blkTo">तक (To)</label>
+          <input id="blkTo" type="time" value="14:00">
+        </div>
+      </div>
+      <div class="field">
+        <div class="chips">
+          <button class="chip-btn" id="blkAllDay" type="button" aria-pressed="false">पूरा दिन (whole day)</button>
+        </div>
+      </div>
+      <p class="note" id="blkNote" hidden></p>
+      <h3 class="mini" style="margin:16px 0 6px;font-weight:600;color:var(--ink-2)">इस दिन के ब्लॉक (blocks this day)</h3>
+      <div id="blkList"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn-primary" id="blkSave" type="button">ब्लॉक करें (Block)</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESCHEDULE ================= -->
+<section class="sheet" id="moveSheet" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+  <div class="sheet-inner">
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="moveTitle">नया समय चुनें (New time)</h2>
+      <button class="icon-btn" type="button" data-close aria-label="बंद करें (Close)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="setup-block" style="margin-top:4px">
+        <p style="margin:0;font-size:13px"><b id="moveWho">—</b></p>
+        <p class="mini" id="moveWhen" style="margin-top:4px"></p>
+      </div>
+      <div class="chips" id="moveDates" role="group" aria-label="तारीख़ (Date)"></div>
+      <p class="mini" id="moveSlotLabel" style="margin:14px 0 6px">खाली समय (free slots)</p>
+      <div class="slots" id="moveSlots" role="group" aria-label="समय (Time)"></div>
+      <p class="note" id="moveNote" hidden></p>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn-primary" id="moveSave" type="button">समय बदलें (Move)</button>
     </div>
   </div>
 </section>
@@ -555,9 +697,12 @@ button{cursor:pointer}
     doctorEmail: '',
     adminEmail: '',
     bridgeUrl: '',
+    pin: '',
     windows: [{ from: '09:00', to: '12:00' }, { from: '17:00', to: '19:00' }],
     slotMinutes: 20,
-    daysAhead: 7
+    daysAhead: 7,
+    doctors: [],
+    activeDoctor: ''
   };
 
   /* ---------------- small helpers ---------------- */
@@ -632,7 +777,7 @@ button{cursor:pointer}
     autoAdvance: true,
     loading: false,
     view: 'book',
-    demo: { bookings: [], mails: [] },
+    demo: { bookings: [], mails: [], blocks: [] },
     last: null
   };
 
@@ -640,7 +785,7 @@ button{cursor:pointer}
     var raw = null;
     try { raw = window.localStorage.getItem(KEY); } catch (e) { raw = null; }
     var cfg = JSON.parse(JSON.stringify(DEFAULTS));
-    var demo = { bookings: [], mails: [] };
+    var demo = { bookings: [], mails: [], blocks: [] };
     if (raw) {
       try {
         var p = JSON.parse(raw);
@@ -652,8 +797,26 @@ button{cursor:pointer}
           }
           if (p.demo && Array.isArray(p.demo.bookings)) demo.bookings = p.demo.bookings;
           if (p.demo && Array.isArray(p.demo.mails)) demo.mails = p.demo.mails;
+          if (p.demo && Array.isArray(p.demo.blocks)) demo.blocks = p.demo.blocks;
         }
       } catch (e) { /* keep defaults */ }
+    }
+    if (!Array.isArray(cfg.doctors) || !cfg.doctors.length) {
+      cfg.doctors = [{
+        id: 'd1', name: cfg.doctor, clinic: cfg.clinic,
+        calendarId: 'primary', windows: JSON.parse(JSON.stringify(cfg.windows)), slotMinutes: cfg.slotMinutes
+      }];
+    }
+    cfg.doctors.forEach(function (d, i) {
+      if (!d.id) d.id = 'd' + i + Date.now().toString(36);
+      if (!Array.isArray(d.windows) || !d.windows.length) d.windows = JSON.parse(JSON.stringify(cfg.windows));
+      if (!d.slotMinutes) d.slotMinutes = cfg.slotMinutes;
+      if (!d.calendarId) d.calendarId = 'primary';
+      if (!d.name) d.name = cfg.doctor;
+      if (!d.clinic) d.clinic = d.name;
+    });
+    if (!cfg.activeDoctor || !cfg.doctors.some(function (d) { return d.id === cfg.activeDoctor; })) {
+      cfg.activeDoctor = cfg.doctors[0].id;
     }
     state.cfg = cfg;
     state.demo = demo;
@@ -663,6 +826,15 @@ button{cursor:pointer}
       window.localStorage.setItem(KEY, JSON.stringify({ cfg: state.cfg, demo: state.demo }));
     } catch (e) { /* private mode: keep running in memory */ }
   }
+
+  function doctors() { return state.cfg.doctors || []; }
+  function docById(id) {
+    var list = doctors();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return list[0];
+  }
+  function curDoc() { return docById(state.cfg.activeDoctor); }
+  function multiDoc() { return doctors().length > 1; }
 
   /* ---------------- bridge (Google Apps Script) ---------------- */
   function bridgePost(body) {
@@ -693,22 +865,30 @@ button{cursor:pointer}
   function demoBookings(dateISO) {
     return state.demo.bookings.filter(function (b) { return b.date === dateISO; });
   }
-  function demoBusyMinutes(dateISO) {
+  function demoBusyMinutes(dateISO, doc) {
+    doc = doc || curDoc();
     var out = [];
     var starts = [];
-    state.cfg.windows.forEach(function (w) {
-      var s = minOf(w.from), e = minOf(w.to), step = state.cfg.slotMinutes;
+    doc.windows.forEach(function (w) {
+      var s = minOf(w.from), e = minOf(w.to), step = doc.slotMinutes;
       for (var m = s; m + step <= e; m += step) starts.push(m);
     });
     if (starts.length > 1) {
-      var h = hashStr(dateISO);
+      var h = hashStr(dateISO + doc.id);
       var a = starts[h % starts.length];
       var b = starts[(h >> 6) % starts.length];
-      out.push([a, a + state.cfg.slotMinutes]);
-      if (b !== a) out.push([b, b + state.cfg.slotMinutes]);
+      out.push([a, a + doc.slotMinutes]);
+      if (b !== a) out.push([b, b + doc.slotMinutes]);
     }
     demoBookings(dateISO).forEach(function (bk) {
-      out.push([minOf(bk.time), minOf(bk.time) + state.cfg.slotMinutes]);
+      if ((bk.doctorId || doc.id) !== doc.id) return;
+      out.push([minOf(bk.time), minOf(bk.time) + doc.slotMinutes]);
+    });
+    (state.demo.blocks || []).forEach(function (bl) {
+      if (bl.date !== dateISO) return;
+      if ((bl.doctorId || doc.id) !== doc.id) return;
+      if (bl.allDay) out.push([0, 24 * 60]);
+      else out.push([minOf(bl.from), minOf(bl.to)]);
     });
     return out;
   }
@@ -734,13 +914,14 @@ button{cursor:pointer}
     }
     return false;
   }
-  function computeSlots(dateISO, busy) {
+  function computeSlots(dateISO, busy, doc) {
+    doc = doc || curDoc();
     var list = [];
     var past = 0;
     var today = istToday();
     var nowMin = istMinutesNow();
-    state.cfg.windows.forEach(function (w) {
-      var s = minOf(w.from), e = minOf(w.to), step = state.cfg.slotMinutes;
+    doc.windows.forEach(function (w) {
+      var s = minOf(w.from), e = minOf(w.to), step = doc.slotMinutes;
       if (!(step > 0)) step = 20;
       for (var m = s; m + step <= e; m += step) {
         var status = 'free';
@@ -768,9 +949,10 @@ button{cursor:pointer}
       '<p style="margin:16px 0 0;font-size:12px;color:#8a9096">यह मेल क्लिनिक booking app से भेजा गया है.<br>' + clinic + '</p>' +
       '</div>';
   }
-  function buildMails(p, when) {
-    var clinic = shortName(state.cfg.clinic);
-    var doctor = shortName(state.cfg.doctor);
+  function buildMails(p, when, doc) {
+    doc = doc || curDoc();
+    var clinic = shortName(doc.clinic);
+    var doctor = shortName(doc.name);
     var dateText = prettyDate(when.date) + ', ' + weekdayOf(when.date);
     var base = mailRows([
       ['तारीख़ (Date)', dateText],
@@ -816,9 +998,10 @@ button{cursor:pointer}
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function waLink(b) {
-    var msg = 'नमस्ते ' + shortName(b.name) + ' जी, ' + shortName(state.cfg.clinic) + ' से. ' +
-      'आपका appointment ' + prettyDate(b.date) + ' को ' + b.time + ' बजे ' + shortName(state.cfg.doctor) + ' के साथ पक्का है. ' +
+  function waLink(b, doc) {
+    doc = doc || curDoc();
+    var msg = 'नमस्ते ' + shortName(b.name) + ' जी, ' + shortName(doc.clinic) + ' से. ' +
+      'आपका appointment ' + prettyDate(b.date) + ' को ' + b.time + ' बजे ' + shortName(doc.name) + ' के साथ पक्का है. ' +
       'कृपया 10 मिनट पहले आ जाइए. धन्यवाद.';
     return 'https://wa.me/' + waNumber(b.phone) + '?text=' + encodeURIComponent(msg);
   }
@@ -846,7 +1029,8 @@ button{cursor:pointer}
 
   function renderMode() {
     var live = state.mode === 'live';
-    el('clinicName').textContent = state.cfg.clinic;
+    var doc = curDoc();
+    el('clinicName').textContent = doc.clinic;
     var pill = el('modePill');
     pill.className = 'pill' + (live ? '' : ' demo');
     pill.firstChild.className = 'dot' + (live ? '' : ' demo');
@@ -864,7 +1048,35 @@ button{cursor:pointer}
     el('bookFoot').textContent = live
       ? 'Booking पक्की होते ही Calendar में event बनता है और मरीज़ + admin दोनों को मेल जाता है.'
       : 'डेमो मोड: booking इस फ़ोन में सेव होती है, Calendar और मेल असली नहीं जाते. सेटअप में Google जोड़ते ही असली हो जाएगा.';
-    document.title = shortName(state.cfg.clinic) + ' · booking v2';
+    document.title = shortName(doc.clinic) + ' · booking';
+    renderDoctorChips();
+  }
+
+  function renderDoctorChips() {
+    var field = el('docField');
+    var box = el('docChips');
+    if (!field || !box) return;
+    var list = doctors();
+    field.hidden = list.length < 2;
+    clear(box);
+    if (list.length < 2) return;
+    list.forEach(function (d) {
+      var b = text('button', 'chip-btn', shortName(d.name));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(d.id === state.cfg.activeDoctor));
+      b.addEventListener('click', function () { selectDoctor(d.id); });
+      box.appendChild(b);
+    });
+  }
+  function selectDoctor(id) {
+    if (state.cfg.activeDoctor === id) return;
+    state.cfg.activeDoctor = id;
+    saveStore();
+    state.selTime = null;
+    renderMode();
+    renderCta();
+    loadSlots(state.selDate);
+    if (state.view === 'day') renderDay();
   }
 
   function renderDates() {
@@ -903,7 +1115,7 @@ button{cursor:pointer}
     if (state.selTime) {
       wrap.hidden = false;
       el('startBookBtn').textContent = state.selTime + ' बजे बुक करें (Book ' + state.selTime + ')';
-      el('ctaHint').textContent = prettyDate(state.selDate) + ', ' + weekdayOf(state.selDate) + ' · ' + state.cfg.slotMinutes + ' मिनट';
+      el('ctaHint').textContent = prettyDate(state.selDate) + ', ' + weekdayOf(state.selDate) + ' · ' + curDoc().slotMinutes + ' मिनट';
     } else {
       wrap.hidden = true;
     }
@@ -957,14 +1169,15 @@ button{cursor:pointer}
   function loadSlots(iso) {
     state.loading = true;
     renderSlots();
+    var doc = curDoc();
     var run = state.mode === 'live'
-      ? bridgePost({ action: 'slots', date: iso, tz: TZ }).then(function (d) {
+      ? bridgePost({ action: 'slots', date: iso, tz: TZ, calendarId: doc.calendarId }).then(function (d) {
           if (d.calendar) state.info = Object.assign({}, state.info, { calendar: d.calendar, email: d.email || (state.info && state.info.email) });
           return busyToMinutes(iso, d.busy || []);
         })
-      : Promise.resolve(demoBusyMinutes(iso));
+      : Promise.resolve(demoBusyMinutes(iso, doc));
     run.then(function (busy) {
-      var calc = computeSlots(iso, busy);
+      var calc = computeSlots(iso, busy, doc);
       state.slots = calc.list;
       state.pastCount = calc.past;
       state.loading = false;
@@ -1016,20 +1229,26 @@ button{cursor:pointer}
       startISO: slotISO(state.selDate, state.selTime, 0),
       endISO: slotISO(state.selDate, state.selTime, state.cfg.slotMinutes)
     };
-    var mails = buildMails(p, when);
+    var doc = curDoc();
+    var mails = buildMails(p, when, doc);
     var payload = {
       action: 'book',
+      calendarId: doc.calendarId,
+      doctorId: doc.id,
+      doctorName: shortName(doc.name),
+      clinicName: shortName(doc.clinic),
       date: when.date,
       time: when.time,
       startISO: when.startISO,
       endISO: when.endISO,
       tz: TZ,
       title: 'Appointment — ' + shortName(p.name) + ' (' + formatPhone(p.phone) + ')',
-      description: 'डॉक्टर: ' + shortName(state.cfg.doctor) +
+      description: 'डॉक्टर: ' + shortName(doc.name) +
         '\nमरीज़: ' + p.name + '\nफ़ोन: ' + formatPhone(p.phone) +
         (p.email ? '\nईमेल: ' + p.email : '') +
         (p.note ? '\nकारण: ' + p.note : '') +
-        '\n\nक्लिनिक booking app से बना.',
+        '\n\nक्लिनिक booking app से बना.' +
+        '\n[[clinic]]' + JSON.stringify({ name: p.name, phone: p.phone, email: p.email, reason: p.note, slot: doc.slotMinutes, doctorId: doc.id, doctor: shortName(doc.name) }),
       guestEmail: p.email || '',
       patient: p,
       mails: mails
@@ -1068,7 +1287,7 @@ button{cursor:pointer}
     state.demo.bookings.push({
       id: id, name: payload.patient.name, phone: payload.patient.phone,
       email: payload.patient.email, note: payload.patient.note,
-      date: payload.date, time: payload.time, at: new Date().toISOString()
+      date: payload.date, time: payload.time, doctorId: payload.doctorId, at: new Date().toISOString()
     });
     var results = (payload.mails || []).map(function (m) {
       state.demo.mails.push({ to: m.to, subject: m.subject, html: m.html, at: new Date().toISOString() });
@@ -1079,6 +1298,7 @@ button{cursor:pointer}
   }
 
   function showDone(ctx) {
+    var doc = curDoc();
     var res = ctx.res || {};
     var p = ctx.p, when = ctx.when;
     var sent = {};
@@ -1145,7 +1365,7 @@ button{cursor:pointer}
     var acts = text('div', 'actions');
     var wa = document.createElement('a');
     wa.className = 'btn btn-wa';
-    wa.href = waLink({ name: p.name, phone: p.phone, date: when.date, time: when.time });
+    wa.href = waLink({ name: p.name, phone: p.phone, date: when.date, time: when.time }, doc);
     wa.target = '_blank';
     wa.rel = 'noopener';
     wa.textContent = 'WhatsApp पर याद दिलाएँ';
@@ -1189,7 +1409,7 @@ button{cursor:pointer}
         if (it.phone) {
           var wa = document.createElement('a');
           wa.className = 'btn btn-wa';
-          wa.href = waLink(it);
+          wa.href = waLink(it, curDoc());
           wa.target = '_blank';
           wa.rel = 'noopener';
           wa.textContent = 'WhatsApp याद दिलाएँ';
@@ -1206,13 +1426,15 @@ button{cursor:pointer}
     }
 
     if (state.mode !== 'live') {
-      var items = demoBookings(iso).slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+      var doc = curDoc();
+      var items = demoBookings(iso).filter(function (bk) { return (bk.doctorId || doc.id) === doc.id; })
+        .slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; });
       paint(items);
       return;
     }
     paint([]);
     list.firstChild && (list.firstChild.style.opacity = '.6');
-    bridgePost({ action: 'day', date: iso, tz: TZ }).then(function (d) {
+    bridgePost({ action: 'day', date: iso, tz: TZ, calendarId: curDoc().calendarId }).then(function (d) {
       var items = (d.events || []).map(function (ev) {
         var s = istOf(ev.start);
         var t = String(ev.title || '');
@@ -1242,19 +1464,123 @@ button{cursor:pointer}
 
   /* ---------------- setup ---------------- */
   function fillSetup() {
-    el('sClinic').value = state.cfg.clinic;
-    el('sDoctor').value = state.cfg.doctor;
     el('sBridge').value = state.cfg.bridgeUrl || '';
     el('sAdmin').value = state.cfg.adminEmail || '';
-    var w = state.cfg.windows;
-    el('sMfrom').value = (w[0] && w[0].from) || '09:00';
-    el('sMto').value = (w[0] && w[0].to) || '12:00';
-    el('sEfrom').value = (w[1] && w[1].from) || '17:00';
-    el('sEto').value = (w[1] && w[1].to) || '19:00';
-    el('sSlot').value = String(state.cfg.slotMinutes);
-    el('sDays').value = String(state.cfg.daysAhead);
+    renderDocsEditor();
     paintGoogleState();
   }
+  function docField(label, value, type, extra) {
+    var wrap = text('div', 'field');
+    wrap.style.margin = '0 0 10px';
+    var lab = text('label', null, label);
+    var inp = document.createElement('input');
+    inp.type = type || 'text';
+    inp.value = value || '';
+    if (extra) { Object.keys(extra).forEach(function (k) { inp.setAttribute(k, extra[k]); }); }
+    wrap.appendChild(lab);
+    wrap.appendChild(inp);
+    return { wrap: wrap, input: inp };
+  }
+  function renderDocsEditor() {
+    var box = el('docsList');
+    if (!box) return;
+    clear(box);
+    doctors().forEach(function (d, idx) {
+      var card = text('div', 'doc-card');
+      card.setAttribute('data-id', d.id);
+      var head = text('div', 'doc-head');
+      head.appendChild(text('b', null, (idx + 1) + '. ' + shortName(d.name)));
+      if (doctors().length > 1) {
+        var rm = text('button', 'linkbtn', 'हटाएँ (remove)');
+        rm.type = 'button';
+        rm.addEventListener('click', function () {
+          readDocsEditor();
+          state.cfg.doctors = state.cfg.doctors.filter(function (x) { return x.id !== d.id; });
+          state.cfg.activeDoctor = state.cfg.doctors[0].id;
+          saveStore();
+          renderDocsEditor();
+          renderMode();
+          loadSlots(state.selDate);
+        });
+        head.appendChild(rm);
+      }
+      card.appendChild(head);
+
+      var rowA = text('div', 'row2');
+      var f1 = docField('नाम (Name)', d.name);
+      f1.input.setAttribute('data-f', 'name');
+      var f2 = docField('मेल में क्लिनिक (Clinic name)', d.clinic);
+      f2.input.setAttribute('data-f', 'clinic');
+      rowA.appendChild(f1.wrap); rowA.appendChild(f2.wrap);
+      card.appendChild(rowA);
+
+      var f3 = docField('Calendar ID (share किया हुआ)', d.calendarId, 'text', { list: 'calList', placeholder: 'primary या …@group.calendar.google.com' });
+      f3.input.setAttribute('data-f', 'calendarId');
+      card.appendChild(f3.wrap);
+
+      var rowB = text('div', 'row2');
+      var mf = docField('सुबह से', (d.windows[0] && d.windows[0].from) || '09:00', 'time');
+      mf.input.setAttribute('data-f', 'mfrom');
+      var mt = docField('सुबह तक', (d.windows[0] && d.windows[0].to) || '12:00', 'time');
+      mt.input.setAttribute('data-f', 'mto');
+      rowB.appendChild(mf.wrap); rowB.appendChild(mt.wrap);
+      card.appendChild(rowB);
+
+      var rowC = text('div', 'row2');
+      var ef = docField('शाम से', (d.windows[1] && d.windows[1].from) || '17:00', 'time');
+      ef.input.setAttribute('data-f', 'efrom');
+      var et = docField('शाम तक', (d.windows[1] && d.windows[1].to) || '19:00', 'time');
+      et.input.setAttribute('data-f', 'eto');
+      rowC.appendChild(ef.wrap); rowC.appendChild(et.wrap);
+      card.appendChild(rowC);
+
+      var slotWrap = text('div', 'field');
+      slotWrap.style.margin = '0 0 4px';
+      slotWrap.appendChild(text('label', null, 'हर slot (minutes)'));
+      var sel = document.createElement('select');
+      sel.setAttribute('data-f', 'slotMinutes');
+      [10, 15, 20, 30, 45, 60].forEach(function (n) {
+        var o = document.createElement('option');
+        o.value = String(n);
+        o.textContent = n + ' मिनट';
+        if (Number(d.slotMinutes) === n) o.selected = true;
+        sel.appendChild(o);
+      });
+      slotWrap.appendChild(sel);
+      card.appendChild(slotWrap);
+
+      box.appendChild(card);
+    });
+    var dl = el('calList');
+    if (dl) {
+      clear(dl);
+      ((state.info && state.info.calendars) || []).forEach(function (c) {
+        var o = document.createElement('option');
+        o.value = c.id;
+        o.label = c.name;
+        dl.appendChild(o);
+      });
+    }
+  }
+  function readDocsEditor() {
+    var box = el('docsList');
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('.doc-card'), function (card) {
+      var id = card.getAttribute('data-id');
+      var d = docById(id);
+      if (!d) return;
+      function val(f) { var i = card.querySelector('[data-f="' + f + '"]'); return i ? i.value.trim() : ''; }
+      d.name = val('name') || d.name;
+      d.clinic = val('clinic') || d.name;
+      d.calendarId = val('calendarId') || 'primary';
+      var w = [];
+      if (val('mfrom') && val('mto') && minOf(val('mto')) > minOf(val('mfrom'))) w.push({ from: val('mfrom'), to: val('mto') });
+      if (val('efrom') && val('eto') && minOf(val('eto')) > minOf(val('efrom'))) w.push({ from: val('efrom'), to: val('eto') });
+      d.windows = w.length ? w : JSON.parse(JSON.stringify(state.cfg.windows));
+      d.slotMinutes = parseInt(val('slotMinutes'), 10) || 20;
+    });
+  }
+
   function paintGoogleState() {
     var s = el('sGoogleState');
     if (state.mode === 'live' && state.info) {
@@ -1270,16 +1596,8 @@ button{cursor:pointer}
     }
   }
   function saveSetup() {
-    state.cfg.clinic = el('sClinic').value.trim() || DEFAULTS.clinic;
-    state.cfg.doctor = el('sDoctor').value.trim() || DEFAULTS.doctor;
+    readDocsEditor();
     state.cfg.adminEmail = el('sAdmin').value.trim();
-    var w = [
-      { from: el('sMfrom').value || '09:00', to: el('sMto').value || '12:00' },
-      { from: el('sEfrom').value || '17:00', to: el('sEto').value || '19:00' }
-    ].filter(function (x) { return minOf(x.to) > minOf(x.from); });
-    state.cfg.windows = w.length ? w : DEFAULTS.windows.slice();
-    state.cfg.slotMinutes = parseInt(el('sSlot').value, 10) || 20;
-    state.cfg.daysAhead = parseInt(el('sDays').value, 10) || 7;
     var url = el('sBridge').value.trim();
     if (url !== (state.cfg.bridgeUrl || '')) state.cfg.bridgeUrl = url;
     saveStore();
@@ -1378,7 +1696,7 @@ button{cursor:pointer}
     el('dayReload').addEventListener('click', renderDay);
     el('startBookBtn').addEventListener('click', function () {
       el('bookWhen').textContent = prettyDate(state.selDate) + ', ' + weekdayOf(state.selDate) + ' · ' + state.selTime + ' बजे';
-      el('bookWhere').textContent = shortName(state.cfg.doctor) + ' · ' + state.cfg.slotMinutes + ' मिनट · ' +
+      el('bookWhere').textContent = shortName(curDoc().name) + ' · ' + curDoc().slotMinutes + ' मिनट · ' +
         (state.mode === 'live' ? 'Google Calendar' : 'डेमो मोड');
       el('bookNote').hidden = true;
       /* हर नए मरीज़ के लिए खाली form — पिछले मरीज़ का नाम/फ़ोन/ईमेल न रहे. */
@@ -1391,6 +1709,20 @@ button{cursor:pointer}
     el('confirmBookBtn').addEventListener('click', confirmBook);
     el('doneOk').addEventListener('click', function () { closeSheet(); setView('day'); });
     el('sSave').addEventListener('click', saveSetup);
+    el('addDoc').addEventListener('click', function () {
+      readDocsEditor();
+      var base = curDoc();
+      state.cfg.doctors.push({
+        id: 'd' + Date.now().toString(36),
+        name: 'डॉक्टर ' + (doctors().length + 1),
+        clinic: (base && base.clinic) || state.cfg.clinic,
+        calendarId: 'primary',
+        windows: JSON.parse(JSON.stringify((base && base.windows) || state.cfg.windows)),
+        slotMinutes: (base && base.slotMinutes) || 20
+      });
+      saveStore();
+      renderDocsEditor();
+    });
     el('sConnect').addEventListener('click', connectBridge);
     el('sDisconnect').addEventListener('click', disconnectBridge);
     el('pphone').addEventListener('input', function () {
@@ -1403,6 +1735,7 @@ button{cursor:pointer}
     loadStore();
     state.selDate = istToday();
     bind();
+    initAdmin();
     fillSetup();
     renderDates();
     renderMode();
@@ -1413,6 +1746,721 @@ button{cursor:pointer}
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+
+  /* ================= DOCTOR PANEL ================= */
+  var admin = {
+    unlocked: false,
+    docId: '',
+    filter: 'all',
+    date: istToday(),
+    query: '',
+    items: [],
+    blocks: [],
+    loading: false,
+    pinMode: 'enter',   /* enter | set | reset */
+    pinTarget: null,
+    moveItem: null,
+    moveDate: null,
+    moveTime: null,
+    blkKind: 'lunch',
+    blkAllDay: false
+  };
+  var KINDS = [
+    { id: 'lunch', label: 'लंच (Lunch)', title: 'Lunch' },
+    { id: 'holiday', label: 'छुट्टी (Holiday)', title: 'Holiday' },
+    { id: 'leave', label: 'डॉक्टर बाहर (Leave)', title: 'Doctor away' }
+  ];
+
+  function startOfWeek(iso) {
+    var p = parts(iso);
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    var dow = d.getDay();               /* 0 = Sunday */
+    return addDays(iso, -((dow + 6) % 7)); /* week starts Monday */
+  }
+  function adminRange() {
+    if (admin.filter === 'day') return { from: admin.date, to: admin.date };
+    if (admin.filter === 'week') { var s = startOfWeek(admin.date); return { from: s, to: addDays(s, 6) }; }
+    return { from: addDays(istToday(), -14), to: addDays(istToday(), 60) };
+  }
+  function rangeLabel() {
+    var r = adminRange();
+    if (r.from === r.to) return weekdayOf(r.from) + ', ' + prettyDate(r.from);
+    return prettyDate(r.from) + ' – ' + prettyDate(r.to);
+  }
+
+  /* ---- PIN ---- */
+  function pinSheetOpen() {
+    var set = !!(state.cfg.pin && state.cfg.pin.length >= 4);
+    admin.pinMode = set ? 'enter' : 'set';
+    el('pinInput').value = '';
+    el('pinNote').hidden = true;
+    el('pinRecover').hidden = true;
+    el('pinResetNote').hidden = true;
+    el('pinHint').textContent = set
+      ? 'यह स्क्रीन डॉक्टर के लिए है. PIN डालें. (Casual lock, not real security.)'
+      : 'पहली बार: 4-6 अंकों का PIN बनाएँ. यह सिर्फ़ casual लॉक है — असली सुरक्षा नहीं.';
+    el('pinLabel').textContent = set ? 'PIN डालें (Enter PIN)' : 'नया PIN (New PIN)';
+    el('pinOk').textContent = set ? 'आगे बढ़ें (Continue)' : 'PIN सेट करें (Set PIN)';
+    openSheet('pinSheet');
+  }
+  function pinSubmit() {
+    var v = digitsOf(el('pinInput').value);
+    var note = el('pinNote');
+    note.hidden = true;
+    if (v.length < 4 || v.length > 6) {
+      note.textContent = '4 से 6 अंक डालें. (Enter 4-6 digits.)';
+      note.hidden = false;
+      return;
+    }
+    if (admin.pinMode === 'enter') {
+      if (v === state.cfg.pin) {
+        closeSheet();
+        showAdmin();
+      } else {
+        note.textContent = 'PIN ग़लत है. (Wrong PIN.)';
+        note.hidden = false;
+        el('pinInput').value = '';
+      }
+      return;
+    }
+    state.cfg.pin = v;
+    saveStore();
+    closeSheet();
+    toast(admin.pinMode === 'set' ? 'PIN सेट हो गया' : 'नया PIN सेट हो गया');
+    showAdmin();
+  }
+  function pinResetWithBridge() {
+    var url = el('pinBridge').value.trim();
+    var note = el('pinResetNote');
+    note.hidden = false;
+    if (!url) { note.textContent = 'bridge URL डालें.'; return; }
+    note.textContent = 'जाँच हो रही है…';
+    bridgePostTo(url, { action: 'ping' }).then(function () {
+      state.cfg.bridgeUrl = url;
+      saveStore();
+      admin.pinMode = 'reset';
+      el('pinRecover').hidden = true;
+      el('pinHint').textContent = 'URL सही है. अब नया PIN बनाएँ.';
+      el('pinLabel').textContent = 'नया PIN (New PIN)';
+      el('pinOk').textContent = 'PIN सेट करें (Set PIN)';
+      el('pinInput').value = '';
+    }).catch(function (err) {
+      note.textContent = 'URL नहीं जुड़ा: ' + errText(err);
+    });
+  }
+  function pinResetLocal() {
+    var note = el('pinResetNote');
+    note.hidden = false;
+    if (state.cfg.bridgeUrl) {
+      note.textContent = 'इस फ़ोन से reset सिर्फ़ डेमो मोड में चलता है. Google जुड़ा है, तो URL से reset करें.';
+      return;
+    }
+    state.cfg.pin = '';
+    saveStore();
+    admin.pinMode = 'set';
+    el('pinRecover').hidden = true;
+    el('pinHint').textContent = 'नया PIN बनाएँ. (डेमो मोड — इस फ़ोन में कुछ भी निजी नहीं.)';
+    el('pinLabel').textContent = 'नया PIN (New PIN)';
+    el('pinOk').textContent = 'PIN सेट करें (Set PIN)';
+    el('pinInput').value = '';
+  }
+
+  /* ---- open / close ---- */
+  function openAdmin() {
+    if (admin.unlocked) { showAdmin(); return; }
+    pinSheetOpen();
+  }
+  function showAdmin() {
+    admin.unlocked = true;
+    if (!admin.docId || !doctors().some(function (d) { return d.id === admin.docId; })) admin.docId = state.cfg.activeDoctor;
+    closeSheet();
+    el('viewBook').hidden = true;
+    el('viewDay').hidden = true;
+    el('viewAdmin').hidden = false;
+    document.querySelector('.nav').style.display = 'none';
+    location.hash = '#doctor';
+    loadAdmin();
+  }
+  function closeAdmin() {
+    admin.unlocked = false;
+    el('viewAdmin').hidden = true;
+    document.querySelector('.nav').style.display = '';
+    if (location.hash === '#doctor') location.hash = '';
+    setView('book');
+  }
+
+  /* ---- data ---- */
+  function metaOf(desc) {
+    var m = String(desc || '').match(/\[\[clinic\]\](\{[\s\S]*\})/);
+    if (!m) return null;
+    try { return JSON.parse(m[1]); } catch (e) { return null; }
+  }
+  function isBlock(desc) { return String(desc || '').indexOf('[[block]]') === 0; }
+  function blockKind(desc) {
+    var k = String(desc || '').replace('[[block]]', '').trim();
+    return k || 'block';
+  }
+  function itemFromEvent(ev) {
+    var s = istOf(ev.start), e = istOf(ev.end);
+    if (!s) return null;
+    var meta = metaOf(ev.description);
+    var title = String(ev.title || '');
+    var name = meta && meta.name ? meta.name : title.replace(/^Appointment\s*[—–-]\s*/i, '').replace(/\s*\(.*\)\s*$/, '');
+    var ph = meta && meta.phone ? meta.phone : digitsOf((title.match(/\(([\d\s+]+)\)/) || [])[1] || '');
+    var isAppt = !!meta || /^Appointment\s*[—–-]/i.test(title);
+    return {
+      id: ev.id,
+      kind: isBlock(ev.description) ? 'block' : (isAppt ? 'booking' : 'other'),
+      blockKind: isBlock(ev.description) ? blockKind(ev.description) : '',
+      date: s.date,
+      time: hhmm(s.min),
+      endTime: e ? hhmm(e.min) : '',
+      allDay: !!ev.allDay,
+      name: name || title || 'Appointment',
+      phone: ph,
+      email: meta && meta.email ? meta.email : '',
+      reason: meta && meta.reason ? meta.reason : (isBlock(ev.description) ? '' : (String(ev.description || '').split('\n')[0] || '')),
+      title: title
+    };
+  }
+  function renderAdminDocs() {
+    var box = el('adminDocs');
+    if (!box) return;
+    clear(box);
+    var list = doctors();
+    box.hidden = list.length < 2;
+    if (list.length < 2) return;
+    list.forEach(function (d) {
+      var b = text('button', 'chip-btn', shortName(d.name));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(d.id === admin.docId));
+      b.addEventListener('click', function () {
+        admin.docId = d.id;
+        state.cfg.activeDoctor = d.id;
+        saveStore();
+        loadAdmin();
+        if (state.view === 'day') renderDay();
+      });
+      box.appendChild(b);
+    });
+  }
+  function adminDoc() { return docById(admin.docId || state.cfg.activeDoctor); }
+
+  function loadAdmin() {
+    admin.loading = true;
+    renderAdminDocs();
+    var adoc = adminDoc();
+    el('adminDateLabel').textContent = rangeLabel();
+    el('adminMode').textContent = (state.mode === 'live'
+      ? 'Google Calendar · ' + (adoc.calendarId || 'primary')
+      : 'डेमो मोड — सिर्फ़ इस फ़ोन की bookings') + ' · ' + shortName(adoc.name);
+    ['fDay', 'fWeek', 'fAll'].forEach(function (id) {
+      el(id).setAttribute('aria-pressed', String(id === 'f' + admin.filter.charAt(0).toUpperCase() + admin.filter.slice(1)));
+    });
+    paintAdmin([]);
+
+    if (state.mode !== 'live') {
+      var r = adminRange();
+      var items = state.demo.bookings
+        .filter(function (b) { return b.date >= r.from && b.date <= r.to && (b.doctorId || adoc.id) === adoc.id; })
+        .map(function (b) {
+          return {
+            id: b.id, kind: 'booking', date: b.date, time: b.time,
+            endTime: hhmm(minOf(b.time) + state.cfg.slotMinutes),
+            name: b.name, phone: b.phone, email: b.email || '', reason: b.note || '', title: b.name
+          };
+        });
+      (state.demo.blocks || []).filter(function (bl) { return bl.date >= r.from && bl.date <= r.to && (bl.doctorId || adoc.id) === adoc.id; })
+        .forEach(function (bl) {
+          items.push({
+            id: bl.id, kind: 'block', blockKind: bl.kind, date: bl.date,
+            time: bl.allDay ? '00:00' : bl.from, endTime: bl.allDay ? '23:59' : bl.to,
+            allDay: !!bl.allDay, name: 'ब्लॉक: ' + bl.kind, phone: '', email: '', reason: '', title: 'ब्लॉक'
+          });
+        });
+      admin.loading = false;
+      paintAdmin(items);
+      return;
+    }
+    var rg = adminRange();
+    bridgePost({
+      action: 'list',
+      calendarId: adoc.calendarId,
+      fromISO: rg.from + 'T00:00:00+05:30',
+      toISO: rg.to + 'T23:59:59+05:30'
+    }).then(function (d) {
+      admin.loading = false;
+      paintAdmin((d.events || []).map(itemFromEvent).filter(Boolean));
+    }).catch(function (err) {
+      admin.loading = false;
+      paintAdmin([]);
+      el('adminFoot').textContent = 'Calendar नहीं पढ़ पाए: ' + errText(err);
+    });
+  }
+
+  function matchesQuery(it, q) {
+    if (!q) return true;
+    var s = (it.name || '') + ' ' + (it.phone || '') + ' ' + (it.reason || '');
+    return s.toLowerCase().indexOf(q.toLowerCase()) >= 0 || digitsOf(s).indexOf(digitsOf(q)) >= 0 && digitsOf(q).length > 2;
+  }
+
+  function paintAdmin(items) {
+    var list = el('adminList');
+    clear(list);
+    var q = admin.query.trim();
+    var shown = items.filter(function (it) { return matchesQuery(it, q); })
+      .sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        return a.time < b.time ? -1 : 1;
+      });
+    var bookings = shown.filter(function (i) { return i.kind === 'booking'; }).length;
+    el('adminFoot').textContent = state.mode === 'live'
+      ? shown.length + ' event · ' + bookings + ' booking · ' + rangeLabel()
+      : shown.length + ' entry · डेमो: सिर्फ़ इस फ़ोन की bookings, Calendar से नहीं.';
+
+    if (!shown.length) {
+      var e = text('div', 'empty');
+      e.appendChild(text('p', 'empty-title', admin.loading ? 'लोड हो रहा है…' : 'इस दायरे में कुछ नहीं'));
+      e.appendChild(text('p', 'empty-sub', 'फ़िल्टर बदलें या नाम/फ़ोन से खोजें.'));
+      list.appendChild(e);
+      return;
+    }
+    shown.forEach(function (it) {
+      var card = text('div', 'card' + (it.kind === 'block' ? ' bk-block' : ''));
+      var head = text('div', 'bk');
+      var t = text('div', 'bk-time', it.time);
+      if (it.endTime) t.appendChild(text('small', null, it.endTime));
+      head.appendChild(t);
+      var main = text('div', 'bk-main');
+      main.appendChild(text('div', 'bk-name', it.name));
+      var metaBits = [];
+      if (it.kind === 'block') metaBits.push(it.allDay ? 'पूरा दिन' : 'ब्लॉक');
+      if (it.phone) metaBits.push(formatPhone(it.phone));
+      if (it.reason) metaBits.push(it.reason);
+      metaBits.push(prettyDate(it.date));
+      main.appendChild(text('div', 'bk-meta', metaBits.join(' · ')));
+      head.appendChild(main);
+      card.appendChild(head);
+
+      var acts = text('div', 'bk-actions');
+      if (it.kind === 'booking') {
+        var mv = text('button', 'btn-sm', 'समय बदलें');
+        mv.type = 'button';
+        mv.addEventListener('click', function () { openMove(it); });
+        acts.appendChild(mv);
+        var cx = text('button', 'btn-sm danger', 'रद्द करें');
+        cx.type = 'button';
+        var armed = false;
+        cx.addEventListener('click', function () {
+          if (!armed) {
+            armed = true;
+            cx.textContent = 'पक्का रद्द करें?';
+            setTimeout(function () { if (armed) { armed = false; cx.textContent = 'रद्द करें'; } }, 4000);
+            return;
+          }
+          adminCancel(it, cx);
+        });
+        acts.appendChild(cx);
+        if (it.phone) {
+          var wa = document.createElement('a');
+          wa.className = 'btn-sm';
+          wa.href = 'https://wa.me/' + waNumber(it.phone);
+          wa.target = '_blank';
+          wa.rel = 'noopener';
+          wa.textContent = 'WhatsApp';
+          acts.appendChild(wa);
+        }
+      } else if (it.kind === 'block') {
+        var rm = text('button', 'btn-sm danger', 'ब्लॉक हटाएँ');
+        rm.type = 'button';
+        rm.addEventListener('click', function () { adminUnblock(it, rm); });
+        acts.appendChild(rm);
+      }
+      card.appendChild(acts);
+      list.appendChild(card);
+    });
+  }
+
+  /* ---- cancel ---- */
+  function cancelMails(it) {
+    var doc = adminDoc();
+    var clinic = shortName(doc.clinic);
+    var dateText = prettyDate(it.date) + ', ' + weekdayOf(it.date);
+    var html = mailShell('आपका appointment रद्द हुआ',
+      '<p style="margin:0 0 10px;font-size:14px">नमस्ते <b>' + escapeHtml(shortName(it.name)) + '</b> जी,</p>' +
+      '<p style="margin:0 0 6px;font-size:14px">आपका ' + dateText + ' ' + it.time + ' बजे का appointment रद्द कर दिया गया है.</p>' +
+      mailRows([['तारीख़ (Date)', dateText], ['समय (Time)', it.time + ' बजे'], ['क्लिनिक (Clinic)', clinic]]) +
+      '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">नया समय लेने के लिए ऐप से दोबारा बुक करें या क्लिनिक को बताएँ.</p>');
+    var mails = [];
+    if (it.email) mails.push({
+      to: it.email,
+      subject: 'Appointment रद्द — ' + prettyDate(it.date) + ' ' + it.time + ' — ' + clinic,
+      html: html,
+      fromName: clinic
+    });
+    return mails;
+  }
+  function adminCancel(it, btn) {
+    btn.disabled = true;
+    btn.textContent = 'रद्द हो रहा है…';
+    var mails = cancelMails(it);
+    var run;
+    if (state.mode === 'live') {
+      run = bridgePost({ action: 'cancel', calendarId: adminDoc().calendarId, eventId: it.id, mails: mails });
+    } else {
+      state.demo.bookings = state.demo.bookings.filter(function (b) { return b.id !== it.id; });
+      saveStore();
+      run = Promise.resolve({ ok: true, mails: mails.map(function (m) { return { to: m.to, ok: true, demo: true }; }) });
+    }
+    run.then(function () {
+      toast('Booking रद्द हो गई' + (mails.length ? ' · मरीज़ को मेल भेजा' : ' · मरीज़ का ईमेल नहीं था'));
+      loadAdmin();
+      loadSlots(state.selDate);
+    }).catch(function (err) {
+      btn.disabled = false;
+      btn.textContent = 'रद्द करें';
+      toast('रद्द नहीं हो पाई: ' + errText(err));
+    });
+  }
+
+  /* ---- reschedule ---- */
+  function openMove(it) {
+    admin.moveItem = it;
+    admin.moveDate = it.date;
+    admin.moveTime = null;
+    el('moveWho').textContent = shortName(it.name) + ' · ' + formatPhone(it.phone);
+    el('moveWhen').textContent = 'अभी: ' + prettyDate(it.date) + ', ' + weekdayOf(it.date) + ' · ' + it.time + ' बजे';
+    el('moveNote').hidden = true;
+    renderMoveDates();
+    openSheet('moveSheet');
+    loadMoveSlots();
+  }
+  function renderMoveDates() {
+    var box = el('moveDates');
+    clear(box);
+    var today = istToday();
+    for (var i = 0; i < 7; i++) {
+      var iso = addDays(today, i);
+      var b = text('button', 'chip-btn day-chip');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(iso === admin.moveDate));
+      b.appendChild(text('small', null, i === 0 ? 'आज' : (i === 1 ? 'कल' : shortDayOf(iso))));
+      b.appendChild(text('b', null, String(dayNum(iso))));
+      b.appendChild(text('small', null, MONTHS[parts(iso)[1] - 1].slice(0, 3)));
+      (function (d) { b.addEventListener('click', function () {
+        admin.moveDate = d; admin.moveTime = null; renderMoveDates(); loadMoveSlots();
+      }); })(iso);
+      box.appendChild(b);
+    }
+  }
+  function loadMoveSlots() {
+    var grid = el('moveSlots');
+    clear(grid);
+    for (var i = 0; i < 8; i++) grid.appendChild(text('div', 'skeleton'));
+    var iso = admin.moveDate;
+    var run = state.mode === 'live'
+      ? bridgePost({ action: 'slots', date: iso, tz: TZ, calendarId: adminDoc().calendarId }).then(function (d) { return busyToMinutes(iso, d.busy || []); })
+      : Promise.resolve(demoBusyMinutes(iso, adminDoc()));
+    run.then(function (busy) {
+      var slots = computeSlots(iso, busy, adminDoc()).list;
+      clear(grid);
+      var free = 0;
+      slots.forEach(function (sl) {
+        var b = text('button', 'chip-btn', sl.time);
+        b.type = 'button';
+        if (sl.status === 'busy') { b.disabled = true; return; }
+        free++;
+        b.setAttribute('aria-pressed', String(sl.time === admin.moveTime));
+        if (sl.time === admin.moveTime) b.classList.add('is-sel');
+        b.addEventListener('click', function () { admin.moveTime = sl.time; loadMoveSlots(); });
+        grid.appendChild(b);
+      });
+      if (!free) {
+        var none = text('p', 'mini');
+        none.style.gridColumn = '1 / -1';
+        none.textContent = 'इस दिन खाली समय नहीं.';
+        grid.appendChild(none);
+      }
+    }).catch(function (err) {
+      clear(grid);
+      el('moveNote').hidden = false;
+      el('moveNote').textContent = 'Calendar नहीं पढ़ पाए: ' + errText(err);
+    });
+  }
+  function doMove() {
+    var it = admin.moveItem;
+    if (!it || !admin.moveTime) {
+      el('moveNote').hidden = false;
+      el('moveNote').textContent = 'पहले नया समय चुनें.';
+      return;
+    }
+    var adoc = adminDoc();
+    var startISO = slotISO(admin.moveDate, admin.moveTime, 0);
+    var endISO = slotISO(admin.moveDate, admin.moveTime, adoc.slotMinutes);
+    var clinic = shortName(adoc.clinic);
+    var newText = prettyDate(admin.moveDate) + ', ' + weekdayOf(admin.moveDate);
+    var html = mailShell('आपका appointment का नया समय',
+      '<p style="margin:0 0 10px;font-size:14px">नमस्ते <b>' + escapeHtml(shortName(it.name)) + '</b> जी,</p>' +
+      '<p style="margin:0 0 6px;font-size:14px">आपका appointment आगे बढ़ा दिया गया है. नया समय:</p>' +
+      mailRows([
+        ['तारीख़ (Date)', newText],
+        ['समय (Time)', admin.moveTime + ' बजे'],
+        ['पुराना समय (Earlier)', prettyDate(it.date) + ' ' + it.time],
+        ['क्लिनिक (Clinic)', clinic]
+      ]) +
+      '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">कृपया 10 मिनट पहले पहुँचिए.</p>');
+    var mails = it.email ? [{
+      to: it.email,
+      subject: 'नया समय — ' + prettyDate(admin.moveDate) + ' ' + admin.moveTime + ' — ' + clinic,
+      html: html,
+      fromName: clinic
+    }] : [];
+    var meta = JSON.stringify({ name: it.name, phone: it.phone, email: it.email, reason: it.reason, slot: adoc.slotMinutes, doctorId: adoc.id, doctor: shortName(adoc.name) });
+    var desc = 'डॉक्टर: ' + shortName(adoc.name) + '\nमरीज़: ' + it.name +
+      '\nफ़ोन: ' + formatPhone(it.phone) + (it.email ? '\nईमेल: ' + it.email : '') +
+      (it.reason ? '\nकारण: ' + it.reason : '') + '\n\nक्लिनिक booking app से बना.\n[[clinic]]' + meta;
+    var btn = el('moveSave');
+    btn.disabled = true;
+    btn.textContent = 'बदल रहा है…';
+    var run;
+    if (state.mode === 'live') {
+      run = bridgePost({
+        action: 'move', calendarId: adoc.calendarId, eventId: it.id, startISO: startISO, endISO: endISO,
+        title: 'Appointment — ' + shortName(it.name) + ' (' + formatPhone(it.phone) + ')',
+        description: desc, mails: mails
+      });
+    } else {
+      state.demo.bookings = state.demo.bookings.map(function (b) {
+        if (b.id !== it.id) return b;
+        return { id: b.id, name: b.name, phone: b.phone, email: b.email, note: b.note, doctorId: b.doctorId, date: admin.moveDate, time: admin.moveTime, at: b.at };
+      });
+      saveStore();
+      run = Promise.resolve({ ok: true });
+    }
+    run.then(function () {
+      btn.disabled = false;
+      btn.textContent = 'समय बदलें (Move)';
+      closeSheet();
+      toast('समय बदल गया' + (mails.length ? ' · मरीज़ को मेल भेजा' : ''));
+      loadAdmin();
+      loadSlots(state.selDate);
+    }).catch(function (err) {
+      btn.disabled = false;
+      btn.textContent = 'समय बदलें (Move)';
+      el('moveNote').hidden = false;
+      el('moveNote').textContent = err && err.message === 'SLOT_TAKEN'
+        ? 'यह समय भरा है — दूसरा समय चुनें.'
+        : 'नहीं हो पाया: ' + errText(err);
+    });
+  }
+
+  /* ---- block time ---- */
+  function openBlock() {
+    el('blkDate').value = admin.date || istToday();
+    admin.blkKind = 'lunch';
+    admin.blkAllDay = false;
+    el('blkAllDay').setAttribute('aria-pressed', 'false');
+    el('blkFrom').value = '13:00';
+    el('blkTo').value = '14:00';
+    el('blkNote').hidden = true;
+    renderKinds();
+    openSheet('blockSheet');
+    loadBlocks();
+  }
+  function renderKinds() {
+    var box = el('blkKinds');
+    clear(box);
+    KINDS.forEach(function (k) {
+      var b = text('button', 'chip-btn', k.label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(k.id === admin.blkKind));
+      b.addEventListener('click', function () { admin.blkKind = k.id; renderKinds(); });
+      box.appendChild(b);
+    });
+  }
+  function loadBlocks() {
+    var dateISO = el('blkDate').value || istToday();
+    var box = el('blkList');
+    clear(box);
+    box.appendChild(text('p', 'mini', 'लोड हो रहा है…'));
+    if (state.mode !== 'live') {
+      var bd = adminDoc();
+      var items = (state.demo.blocks || []).filter(function (b) { return b.date === dateISO && (b.doctorId || bd.id) === bd.id; });
+      paintBlocks(items.map(function (b) {
+        return { id: b.id, name: 'ब्लॉक: ' + b.kind, time: b.allDay ? 'पूरा दिन' : b.from + '–' + b.to, date: b.date };
+      }));
+      return;
+    }
+    bridgePost({
+      action: 'list',
+      calendarId: adminDoc().calendarId,
+      fromISO: dateISO + 'T00:00:00+05:30',
+      toISO: dateISO + 'T23:59:59+05:30'
+    }).then(function (d) {
+      var blocks = (d.events || []).map(itemFromEvent).filter(function (x) { return x && x.kind === 'block'; });
+      paintBlocks(blocks.map(function (b) {
+        return { id: b.id, name: 'ब्लॉक: ' + b.blockKind, time: b.allDay ? 'पूरा दिन' : b.time + '–' + b.endTime, date: b.date };
+      }));
+    }).catch(function (err) {
+      clear(box);
+      box.appendChild(text('p', 'mini', 'नहीं पढ़ पाए: ' + errText(err)));
+    });
+  }
+  function paintBlocks(items) {
+    var box = el('blkList');
+    clear(box);
+    if (!items.length) { box.appendChild(text('p', 'mini', 'इस दिन कोई ब्लॉक नहीं.')); return; }
+    items.forEach(function (b) {
+      var row = text('div', 'bk-actions');
+      row.style.marginTop = '6px';
+      row.appendChild(text('span', 'mini', b.name + ' · ' + b.time));
+      var rm = text('button', 'btn-sm danger', 'हटाएँ');
+      rm.type = 'button';
+      rm.style.flex = '0 0 auto';
+      rm.addEventListener('click', function () { adminUnblock(b, rm); });
+      row.appendChild(rm);
+      box.appendChild(row);
+    });
+  }
+  function saveBlock() {
+    var dateISO = el('blkDate').value || istToday();
+    var allDay = admin.blkAllDay;
+    var from = allDay ? '00:00' : (el('blkFrom').value || '13:00');
+    var to = allDay ? '23:59' : (el('blkTo').value || '14:00');
+    var note = el('blkNote');
+    note.hidden = true;
+    if (!allDay && minOf(to) <= minOf(from)) {
+      note.textContent = '"तक" का समय "से" के बाद होना चाहिए.';
+      note.hidden = false;
+      return;
+    }
+    var kind = KINDS.filter(function (k) { return k.id === admin.blkKind; })[0] || KINDS[0];
+    var btn = el('blkSave');
+    btn.disabled = true;
+    btn.textContent = 'ब्लॉक हो रहा है…';
+    var run;
+    if (state.mode === 'live') {
+      run = bridgePost({
+        action: 'block',
+        calendarId: adminDoc().calendarId,
+        startISO: slotISO(dateISO, from, 0),
+        endISO: slotISO(dateISO, to, 0),
+        title: 'Blocked — ' + kind.title,
+        description: '[[block]]' + kind.id
+      });
+    } else {
+      if (!state.demo.blocks) state.demo.blocks = [];
+      state.demo.blocks.push({ id: 'blk-' + Date.now(), doctorId: adminDoc().id, date: dateISO, from: from, to: to, allDay: allDay, kind: kind.id });
+      saveStore();
+      run = Promise.resolve({ ok: true });
+    }
+    run.then(function () {
+      btn.disabled = false;
+      btn.textContent = 'ब्लॉक करें (Block)';
+      toast('समय ब्लॉक हो गया — अब यह समय मरीज़ों को नहीं दिखेगा');
+      loadBlocks();
+      loadAdmin();
+      loadSlots(state.selDate);
+    }).catch(function (err) {
+      btn.disabled = false;
+      btn.textContent = 'ब्लॉक करें (Block)';
+      note.textContent = 'नहीं हो पाया: ' + errText(err);
+      note.hidden = false;
+    });
+  }
+  function adminUnblock(it, btn) {
+    btn.disabled = true;
+    var run;
+    if (state.mode === 'live') {
+      run = bridgePost({ action: 'unblock', calendarId: adminDoc().calendarId, eventId: it.id });
+    } else {
+      state.demo.blocks = (state.demo.blocks || []).filter(function (b) { return b.id !== it.id; });
+      saveStore();
+      run = Promise.resolve({ ok: true });
+    }
+    run.then(function () {
+      toast('ब्लॉक हटा दिया');
+      loadBlocks();
+      loadAdmin();
+      loadSlots(state.selDate);
+    }).catch(function (err) {
+      btn.disabled = false;
+      toast('नहीं हट पाया: ' + errText(err));
+    });
+  }
+
+  function bridgePostTo(url, body) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      redirect: 'follow',
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) { return r.text(); }).then(function (t) {
+      if (timer) clearTimeout(timer);
+      var data;
+      try { data = JSON.parse(t); } catch (e) { throw new Error('BAD_RESPONSE'); }
+      if (!data || data.ok !== true) throw new Error((data && data.error) || 'BRIDGE_ERROR');
+      return data;
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  function initAdmin() {
+    el('pinOk').addEventListener('click', pinSubmit);
+    el('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') pinSubmit(); });
+    el('pinForgot').addEventListener('click', function () { el('pinRecover').hidden = false; });
+    el('pinResetBridge').addEventListener('click', pinResetWithBridge);
+    el('pinResetLocal').addEventListener('click', pinResetLocal);
+    el('adminBack').addEventListener('click', closeAdmin);
+    el('adminLock').addEventListener('click', closeAdmin);
+    el('fDay').addEventListener('click', function () { admin.filter = 'day'; loadAdmin(); });
+    el('fWeek').addEventListener('click', function () { admin.filter = 'week'; loadAdmin(); });
+    el('fAll').addEventListener('click', function () { admin.filter = 'all'; loadAdmin(); });
+    el('adminPrev').addEventListener('click', function () {
+      admin.date = addDays(admin.date, admin.filter === 'week' ? -7 : -1); loadAdmin();
+    });
+    el('adminNext').addEventListener('click', function () {
+      admin.date = addDays(admin.date, admin.filter === 'week' ? 7 : 1); loadAdmin();
+    });
+    el('adminSearch').addEventListener('input', function () {
+      admin.query = this.value;
+      paintAdmin(admin.lastItems || []);
+    });
+    el('adminReload').addEventListener('click', loadAdmin);
+    el('blockBtn').addEventListener('click', openBlock);
+    el('blkSave').addEventListener('click', saveBlock);
+    el('blkDate').addEventListener('change', loadBlocks);
+    el('blkAllDay').addEventListener('click', function () {
+      admin.blkAllDay = !admin.blkAllDay;
+      this.setAttribute('aria-pressed', String(admin.blkAllDay));
+    });
+    el('moveSave').addEventListener('click', doMove);
+
+    /* छिपा रास्ता: header में क्लिनिक के नाम को 1.2 सेकंड दबाकर रखें */
+    var holdTimer = null;
+    var nameEl = el('clinicName');
+    function startHold() {
+      holdTimer = setTimeout(function () { holdTimer = null; openAdmin(); }, 1200);
+    }
+    function endHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
+    nameEl.addEventListener('touchstart', startHold, { passive: true });
+    nameEl.addEventListener('touchend', endHold);
+    nameEl.addEventListener('touchcancel', endHold);
+    nameEl.addEventListener('mousedown', startHold);
+    nameEl.addEventListener('mouseup', endHold);
+    nameEl.addEventListener('mouseleave', endHold);
+
+    if (location.hash === '#doctor') openAdmin();
+    window.addEventListener('hashchange', function () {
+      if (location.hash === '#doctor') openAdmin();
+    });
+  }
+
 })();
 
 </script>
