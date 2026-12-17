@@ -1162,7 +1162,7 @@ button{cursor:pointer}
       var cnt = text('p', 'mini');
       cnt.style.gridColumn = '1 / -1';
       cnt.style.marginTop = '2px';
-      cnt.textContent = free + ' खाली समय (free) · ' + state.cfg.slotMinutes + ' मिनट का एक';
+      cnt.textContent = free + ' खाली समय (free) · ' + curDoc().slotMinutes + ' मिनट का एक';
       grid.appendChild(cnt);
     }
   }
