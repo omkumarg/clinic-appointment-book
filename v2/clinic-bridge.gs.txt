@@ -18,7 +18,7 @@
  *  4. मिला हुआ /exec URL ऐप के setup में डालें, फिर "Doctor links" से हर doctor का link/QR निकालें.
  */
 
-var VERSION = 'v5';
+var VERSION = 'v6';
 
 /* ===== यह लाइन बदलें — कोई लंबा, गुप्त शब्द ===== */
 var ADMIN_KEY = 'BADLO-YE-KEY-1234567890';
@@ -32,17 +32,6 @@ var PIN_LOCK_MINUTES = 15;
 var PROPS = PropertiesService.getScriptProperties();
 
 /* ---- एक दिन का queue हाल (हर doctor, हर तारीख़) ---- */
-function dayKey_(code, date) { return 'ST_' + code + '_' + date; }
-function getDay_(code, date) {
-  var raw = PROPS.getProperty(dayKey_(code, date)), st = null;
-  try { st = raw ? JSON.parse(raw) : null; } catch (e) { st = null; }
-  if (!st || typeof st !== 'object') st = {};
-  if (!st.state) st.state = 'ok';           /* ok | late | paused */
-  st.lateMinutes = Number(st.lateMinutes) || 0;
-  return st;
-}
-function setDay_(code, date, st) { PROPS.setProperty(dayKey_(code, date), JSON.stringify(st)); }
-
 /* ---- event के description में meta बदलना (status, token, reminder) ---- */
 function setEventMeta_(ev, patch) {
   var desc = ev.getDescription() || '';
@@ -65,9 +54,196 @@ function addTombstone_(code, rec) {
   list.push(rec);
   PROPS.setProperty('CANC_' + code, JSON.stringify(list.slice(-200)));
 }
+function accessLink_(code, access, day) {
+  var r = roster_();
+  var base = r.linkBase || 'https://omkumarg.github.io/clinic-appointment-book/v2/';
+  if (!access) return base + '?d=' + encodeURIComponent(code);
+  return base + '?d=' + encodeURIComponent(code) + '&b=' + encodeURIComponent(r.bridgeUrl || '') +
+    '&t=' + encodeURIComponent(access) + (day ? ('&day=' + encodeURIComponent(day)) : '');
+}
 function reminderInfo_() {
   var r = roster_();
   return { on: !!(r.reminder && r.reminder.on), hours: Number(r.reminder && r.reminder.hours) || 3 };
+}
+
+/* ================= v6: सुरक्षित queue state =================
+   - हर बदलाव LockService के अंदर
+   - Properties की हर पढ़ाई/लिखाई guard के अंदर; fail हो तो caller को बताया जाता है
+   - public queue endpoint सिर्फ़ Properties पढ़ता है, Calendar कभी नहीं
+   - IST हिसाब script के timezone पर निर्भर नहीं (absolute instant बनते हैं)
+*/
+
+/* ---- IST (UTC+5:30) — script timezone कुछ भी हो, हिसाब वही रहेगा ---- */
+var IST_OFFSET_MS = 19800000;
+function istNow_() { return new Date(Date.now() + IST_OFFSET_MS); }
+function istParts_(d) {
+  var x = new Date(d.getTime() + IST_OFFSET_MS);
+  return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate(), hh: x.getUTCHours(), mm: x.getUTCMinutes() };
+}
+function istDate_(dateISO, minutes) {
+  var p = String(dateISO).split('-');
+  /* IST wall-clock (y-m-d, minutes) -> absolute instant */
+  return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, minutes - 330, 0, 0));
+}
+function istDateISO_(d) {
+  var x = istParts_(d);
+  return x.y + '-' + pad2_(x.m) + '-' + pad2_(x.d);
+}
+function istMinutesOf_(d) { var x = istParts_(d); return x.hh * 60 + x.mm; }
+function istDateAdd_(dateISO, n) {
+  var t = istDate_(dateISO, 0);
+  return istDateISO_(new Date(t.getTime() + n * 86400000));
+}
+function istDayRange_(dateISO) {
+  return { from: istDate_(dateISO, 0), to: istDate_(dateISO, 24 * 60 - 1) };
+}
+
+/* ---- guarded Script Properties ---- */
+function propGet_(k, dflt) {
+  try {
+    var v = PROPS.getProperty(k);
+    return v === null ? (dflt === undefined ? null : dflt) : v;
+  } catch (e) {
+    throw new Error('PROPS_READ_FAILED');
+  }
+}
+function propSet_(k, v) {
+  try {
+    PROPS.setProperty(k, String(v));
+    return true;
+  } catch (e) {
+    throw new Error('PROPS_WRITE_FAILED');
+  }
+}
+function propDel_(k) {
+  try { PROPS.deleteProperty(k); } catch (e) { /* ignore */ }
+}
+function propKeys_() {
+  try { return PROPS.getKeys(); } catch (e) { throw new Error('PROPS_READ_FAILED'); }
+}
+
+/* ---- lock: हर बदलाव इसी के अंदर ---- */
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  var got = false;
+  try {
+    got = lock.tryLock(25000);
+  } catch (e) {
+    got = false;
+  }
+  if (!got) throw new Error('QUEUE_BUSY');
+  try {
+    return fn();
+  } finally {
+    try { lock.releaseLock(); } catch (e) { /* ignore */ }
+  }
+}
+
+/* ---- queue snapshot: Q_<code>_<date> ----
+   {v, updated, paused, delayMin, serving, items:[{i,n,s,st,t}]}
+   token = उस दिन के appointments का slot समय से क्रम (1 से शुरू) */
+var STATES = ['waiting', 'checked_in', 'called', 'in_consultation', 'completed', 'cancelled', 'no_show'];
+function stateOk_(st) { return STATES.indexOf(st) >= 0; }
+function snapKey_(code, date) { return 'Q_' + code + '_' + date; }
+function readSnap_(code, date) {
+  var raw = propGet_(snapKey_(code, date), null);
+  var snap = null;
+  if (raw) { try { snap = JSON.parse(raw); } catch (e) { snap = null; } }
+  if (!snap || typeof snap !== 'object' || !Array.isArray(snap.items)) {
+    snap = { v: 1, updated: 0, paused: false, delayMin: 0, serving: 0, items: [] };
+  }
+  return snap;
+}
+function writeSnap_(code, date, snap) {
+  snap.v = 1;
+  snap.updated = Date.now();
+  var json = JSON.stringify(snap);
+  if (json.length > 9000) throw new Error('QUEUE_STATE_FULL');
+  propSet_(snapKey_(code, date), json);
+  return snap;
+}
+function newAccess_() { return Utilities.getUuid().replace(/-/g, ''); }
+
+/* उस दिन की सूची Calendar से पढ़कर snapshot फिर से बनाता है (token = slot क्रम) */
+function rebuildSnap_(d, date) {
+  var prev = readSnap_(d.code, date);
+  var cal = calOf_(d);
+  var range = istDayRange_(date);
+  var evs = cal.getEvents(range.from, range.to);
+  var rows = [];
+  evs.forEach(function (ev) {
+    var meta = metaOf_(ev.getDescription());
+    if (!meta) return;
+    var st = meta.start;
+    var start = ev.getStartTime();
+    rows.push({
+      ev: ev, meta: meta,
+      s: istMinutesOf_(start),
+      i: ev.getId(),
+      st: stateOk_(meta.st) ? meta.st : 'waiting',
+      t: meta.at || ''
+    });
+  });
+  rows.sort(function (a, b) { return a.s - b.s; });
+  var items = [];
+  var serving = 0;
+  rows.forEach(function (r, idx) {
+    var n = idx + 1;
+    items.push({ i: r.i, n: n, s: r.s, st: r.st, t: r.t });
+    if (!serving && (r.st === 'called' || r.st === 'in_consultation')) serving = n;
+  });
+  var snap = {
+    v: 1, updated: Date.now(),
+    paused: !!prev.paused, delayMin: Number(prev.delayMin) || 0,
+    lastNext: Number(prev.lastNext) || 0,
+    serving: serving, items: items
+  };
+  writeSnap_(d.code, date, snap);
+  /* meta में आज का नंबर और हालत लिख दें (event के अंदर भी सही रहे) */
+  rows.forEach(function (r, idx) {
+    var n = idx + 1;
+    if (r.meta.token !== n || r.meta.status !== r.st) {
+      setEventMeta_(r.ev, { token: n, status: r.st });
+    }
+  });
+  return snap;
+}
+
+/* पुरानी keys साफ़ करें (queue + token counters) — कुछ दिन से पुरानी */
+function cleanupQueue_() {
+  var cut = Date.now() - 5 * 86400000;
+  var keys = propKeys_();
+  var today = istDateISO_(istNow_());
+  keys.forEach(function (k) {
+    if (k.indexOf('Q_') !== 0) return;
+    var parts = k.split('_');
+    var date = parts[parts.length - 1];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    if (date < istDateAdd_(today, -5)) propDel_(k);
+  });
+  return true;
+}
+
+/* मरीज़ के लिए सिर्फ़ यही जानकारी — कोई नाम, फ़ोन, ईमेल, कारण नहीं */
+function publicQueue_(d, snap, item) {
+  var ahead = 0;
+  snap.items.forEach(function (x) {
+    if (x.n >= item.n) return;
+    if (x.st === 'completed' || x.st === 'cancelled' || x.st === 'no_show') return;
+    ahead++;
+  });
+  return {
+    doctor: shortName_(d.name),
+    clinic: shortName_(d.clinic),
+    date: '', time: '',
+    token: item.n,
+    status: item.st,
+    ahead: ahead,
+    lateMinutes: Number(snap.delayMin) || 0,
+    paused: !!snap.paused,
+    serving: Number(snap.serving) || 0,
+    updated: snap.updated || 0
+  };
 }
 
 /* ---------------- storage ---------------- */
@@ -321,6 +497,7 @@ function route_(req) {
     });
     r.docs = docs;
     r.reminder = { on: !!req.reminderOn, hours: Math.max(1, Math.min(48, Number(req.reminderHours) || 3)) };
+    if (req.linkBase) r.linkBase = String(req.linkBase).slice(0, 300);
     saveRoster_(r);
     return { ok: true, version: VERSION, codes: docs.map(function (d) { return d.code; }) };
   }
@@ -388,12 +565,9 @@ function route_(req) {
 
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
-    var ev = null, tokenNo = 0;
+    var ev = null, tokenNo = 0, access = newAccess_();
     try {
       if (!isFree_(d3, date, startMin, startMin + slot)) throw new Error('SLOT_TAKEN');
-      var tkey = 'TOK_' + d3.code + '_' + date;
-      tokenNo = Number(PROPS.getProperty(tkey) || '0') + 1;
-      PROPS.setProperty(tkey, String(tokenNo));
       var cal = calOf_(d3);
       var title = 'Appointment — ' + shortName_(patient.name) + ' (' + patient.phone + ')';
       var desc = 'डॉक्टर: ' + shortName_(d3.name) +
@@ -403,33 +577,32 @@ function route_(req) {
         '\n\nक्लिनिक booking app से बना.' +
         '\n[[clinic]]' + JSON.stringify({
           name: patient.name, phone: patient.phone, email: patient.email, reason: patient.note,
-          slot: slot, doctor: shortName_(d3.name), token: tokenNo, status: 'confirmed'
+          slot: slot, doctor: shortName_(d3.name), token: 0, status: 'waiting', at: access
         });
-      ev = cal.createEvent(title, atMin_(date, startMin), atMin_(date, startMin + slot), { description: desc });
+      ev = cal.createEvent(title, istDate_(date, startMin), istDate_(date, startMin + slot), { description: desc });
     } finally {
       try { lock.releaseLock(); } catch (e) { /* ignore */ }
     }
     PROPS.setProperty(ckey, String(used + 1));
 
-    var endTime = hhmm_(atMin_(date, startMin + slot));
+    var endTime = hhmm_(new Date(0, 0, 0, 0, startMin + slot));
     var mails = bookMails_(d3, { adminEmail: rr3.adminEmail, patientNote: patient.note }, date, time, endTime, patient);
     var sent = mails.map(function (m) { return sendMail_(d3, m.to, m.subject, m.html, d3.clinic); });
 
-    var ahead = 0;
-    try {
-      var dayList = calOf_(d3).getEvents(atMin_(date, 0), atMin_(date, 24 * 60 - 1));
-      dayList.forEach(function (e2) {
-        var m2 = metaOf_(e2.getDescription());
-        if (!m2 || !m2.token || m2.token >= tokenNo) return;
-        if (m2.status === 'done' || m2.status === 'cancelled') return;
-        ahead++;
-      });
-    } catch (e3) { ahead = 0; }
+    /* आज के क्रम में जगह — token = slot समय से क्रम */
+    var snap = rebuildSnap_(d3, date);
+    var mineItem = null;
+    snap.items.forEach(function (x) { if (x.i === ev.getId()) mineItem = x; });
+    var pub = mineItem ? publicQueue_(d3, snap, mineItem) : { token: 0, ahead: 0 };
+    cleanupQueue_();
 
     return {
       ok: true, id: ev.getId(), date: date, time: time, endTime: endTime,
-      doctor: publicDoc_(d3), mails: sent, token: tokenNo, ahead: ahead,
-      day: getDay_(d3.code, date), reminder: reminderInfo_()
+      doctor: publicDoc_(d3), mails: sent,
+      token: pub.token, ahead: pub.ahead, access: access,
+      link: accessLink_(d3.code, access),
+      day: { paused: !!snap.paused, lateMinutes: Number(snap.delayMin) || 0 },
+      reminder: reminderInfo_()
     };
   }
 
@@ -439,13 +612,21 @@ function route_(req) {
     var d4 = docByCode_(req.code);
     if (!d4) throw new Error('NO_DOCTOR');
     checkPin_(d4, String(req.pin || ''));
+    return withLock_(function () {
 
     if (action === 'panel') {
       var cal4 = calOf_(d4);
       var fromISO = String(req.fromISO || (todayISO_() + 'T00:00:00+05:30'));
       var toISO = String(req.toISO || (todayISO_() + 'T23:59:59+05:30'));
       var evs = cal4.getEvents(new Date(fromISO), new Date(toISO));
-      return { ok: true, events: evs.map(eventOut_), doctor: publicDoc_(d4), day: getDay_(d4.code, String(req.day || todayISO_())) };
+      var dayP = String(req.day || todayISO_());
+      var snapP = null;
+      try { snapP = rebuildSnap_(d4, dayP); } catch (e) { snapP = readSnap_(d4.code, dayP); }
+      return {
+        ok: true, events: evs.map(eventOut_), doctor: publicDoc_(d4),
+        queue: snapP,
+        day: { paused: !!snapP.paused, lateMinutes: Number(snapP.delayMin) || 0, serving: Number(snapP.serving) || 0 }
+      };
     }
     if (action === 'cancel') {
       var calC = calOf_(d4);
@@ -460,6 +641,8 @@ function route_(req) {
         token: (metaC && metaC.token) || 0, phone: (metaC && metaC.phone) || '', status: 'cancelled'
       });
       evC.deleteEvent();
+      try { rebuildSnap_(d4, dateC); } catch (e2) { /* snapshot अगली बार बनेगा */ }
+      cleanupQueue_();
       var sentC = [];
       if (metaC && metaC.email) {
         var htmlC = mailShell_('आपका appointment रद्द हुआ',
@@ -482,15 +665,22 @@ function route_(req) {
       var startM = minOf_(timeM), slotM = Number(d4.slotMinutes) || 20;
       if (!slotInHours_(d4, startM, slotM)) throw new Error('SLOT_OUTSIDE_HOURS');
       if (!isFree_(d4, dateM, startM, startM + slotM)) throw new Error('SLOT_TAKEN');
-      evM.setTime(atMin_(dateM, startM), atMin_(dateM, startM + slotM));
-      var endM = hhmm_(atMin_(dateM, startM + slotM));
+      var snapM = null;
+      evM.setTime(istDate_(dateM, startM), istDate_(dateM, startM + slotM));
+      var endM = hhmm_(new Date(0, 0, 0, 0, startM + slotM));
+      try { snapM = rebuildSnap_(d4, dateM); } catch (e2) { snapM = null; }
+      var newTok = 0, aheadM = 0;
+      if (snapM) {
+        snapM.items.forEach(function (x) { if (x.i === evM.getId()) { newTok = x.n; aheadM = publicQueue_(d4, snapM, x).ahead; } });
+      }
       var sentM = [];
       if (metaM && metaM.email) {
         var htmlM = mailShell_('आपका appointment नए समय पर है',
           '<p style="margin:0 0 10px;font-size:14px">नमस्ते <b>' + esc_(shortName_(metaM.name)) + '</b> जी,</p>' +
           '<p style="margin:0 0 6px;font-size:14px">आपका appointment नए समय पर कर दिया गया है:</p>' +
-          mailRows_([['तारीख़ (Date)', prettyDate_(dateM)], ['समय (Time)', timeM + '–' + endM], ['क्लिनिक (Clinic)', shortName_(d4.clinic)]]) +
-          '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">नया समय ठीक न लगे तो क्लिनिक को बताएँ.</p>');
+          mailRows_([['तारीख़ (Date)', prettyDate_(dateM)], ['समय (Time)', timeM + '–' + endM],
+            ['अब का नंबर (Current number)', '#' + newTok], ['क्लिनिक (Clinic)', shortName_(d4.clinic)]]) +
+          '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">नंबर दिन के क्रम से बनता है, इसलिए क्लिनिक के दिन बदलने पर यह आगे-पीछे हो सकता है. ताज़ा हाल देखने के लिए: <a href="' + esc_(accessLink_(d4.code, (metaM && metaM.at) || '')) + '">अपनी appointment देखें</a></p>');
         sentM.push(sendMail_(d4, metaM.email, 'नया समय — ' + prettyDate_(dateM) + ' ' + timeM + ' — ' + shortName_(d4.clinic), htmlM, d4.clinic));
       }
       return { ok: true, date: dateM, time: timeM, endTime: endM, mails: sentM };
@@ -513,131 +703,89 @@ function route_(req) {
       evU.deleteEvent();
       return { ok: true };
     }
+    });
   }
 
-  /* ---- मरीज़: अपनी appointment (सिर्फ़ फ़ोन नंबर से) ---- */
-  if (action === 'mine') {
-    var dm = docByCode_(req.code);
-    if (!dm) throw new Error('NO_DOCTOR');
-    var ph = digits_(req.phone).slice(0, 10);
-    if (ph.length !== 10) throw new Error('PHONE_REQUIRED');
-    var rk = 'MINE_' + dm.code + '_' + ph;
-    var seen = Number(PROPS.getProperty(rk) || '0');
-    if (seen > 400) throw new Error('TOO_MANY');
-    PROPS.setProperty(rk, String(seen + 1));
-
-    var todayM = todayISO_();
-    var calM = calOf_(dm);
-    var evsM = calM.getEvents(atMin_(todayM, 0), atMin_(addDaysISO_(todayM, 14), 24 * 60 - 1));
-    var perDay = {}, mine = [];
-    evsM.forEach(function (ev) {
-      var meta = metaOf_(ev.getDescription());
-      if (!meta) return;
-      var st = ev.getStartTime();
-      var ds = st.getFullYear() + '-' + pad2_(st.getMonth() + 1) + '-' + pad2_(st.getDate());
-      (perDay[ds] = perDay[ds] || []).push(meta);
-      if (meta.phone !== ph) return;
-      mine.push({
-        id: ev.getId(), date: ds, time: hhmm_(st), endTime: hhmm_(ev.getEndTime()),
-        token: Number(meta.token) || 0, status: meta.status || 'confirmed'
-      });
-    });
-    /* रद्द हुई bookings भी दिखें */
-    tombstones_(dm.code).forEach(function (t) {
-      if (t.phone !== ph) return;
-      mine.push({ id: t.id, date: t.date, time: t.time, endTime: '', token: Number(t.token) || 0, status: 'cancelled' });
-    });
-    mine.forEach(function (it) {
-      var list = perDay[it.date] || [];
-      var ahead = 0;
-      list.forEach(function (m) {
-        if (!m.token || m.token >= it.token) return;
-        if (m.status === 'done' || m.status === 'cancelled') return;
-        ahead++;
-      });
-      it.ahead = it.status === 'cancelled' ? 0 : ahead;
-      it.day = getDay_(dm.code, it.date);
-    });
-    mine.sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
-    return {
-      ok: true, doctor: publicDoc_(dm), clinic: roster_().clinic, reminder: reminderInfo_(),
-      items: mine.slice(0, 20)
-    };
+  /* ---- मरीज़: अपनी appointment, सिर्फ़ access token से ----
+     सिर्फ़ Script Properties पढ़ता है. Calendar को छूता ही नहीं, इसलिए हर 20 सेकंड poll करना सस्ता है. */
+  if (action === 'status') {
+    var ds = docByCode_(req.code);
+    if (!ds) throw new Error('NO_DOCTOR');
+    var tk = String(req.t || '').trim().toLowerCase();
+    if (!/^[a-f0-9]{16,64}$/.test(tk)) throw new Error('BAD_ACCESS');
+    var dateS = String(req.date || todayISO_());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateS)) throw new Error('BAD_DATE');
+    var snapS = readSnap_(ds.code, dateS);
+    var itemS = null;
+    snapS.items.forEach(function (x) { if (x.t && x.t === tk) itemS = x; });
+    if (!itemS) throw new Error('NOT_FOUND');
+    var outS = publicQueue_(ds, snapS, itemS);
+    outS.date = dateS;
+    outS.time = hhmm_(new Date(0, 0, 0, 0, itemS.s));
+    return { ok: true, q: outS, reminder: reminderInfo_() };
   }
 
-  /* ---- डॉक्टर: queue के बटन ---- */
+  /* ---- डॉक्टर: queue के बटन (सब lock के अंदर) ---- */
   if (action === 'queue') {
     var dq = docByCode_(req.code);
     if (!dq) throw new Error('NO_DOCTOR');
     checkPin_(dq, String(req.pin || ''));
     var dateQ = String(req.date || todayISO_());
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateQ)) throw new Error('BAD_DATE');
-    var st = getDay_(dq.code, dateQ);
     var op = String(req.op || '');
-
-    if (op === 'late') {
-      st.state = 'late';
-      st.lateMinutes = Math.max(5, Math.min(180, Number(req.minutes) || 10));
-      st.since = Date.now();
-      setDay_(dq.code, dateQ, st);
-      return { ok: true, day: st };
-    }
-    if (op === 'clearLate') {
-      st.state = 'ok'; st.lateMinutes = 0; st.since = Date.now();
-      setDay_(dq.code, dateQ, st);
-      return { ok: true, day: st };
-    }
-    if (op === 'pause') {
-      st.state = 'paused'; st.since = Date.now();
-      setDay_(dq.code, dateQ, st);
-      return { ok: true, day: st };
-    }
-    if (op === 'resume') {
-      st.state = st.lateMinutes > 0 ? 'late' : 'ok'; st.since = Date.now();
-      setDay_(dq.code, dateQ, st);
-      return { ok: true, day: st };
-    }
-    if (op === 'next') {
-      var calQ = calOf_(dq);
-      var listQ = calQ.getEvents(atMin_(dateQ, 0), atMin_(dateQ, 24 * 60 - 1));
-      var appts = [];
-      listQ.forEach(function (ev) {
-        var m = metaOf_(ev.getDescription());
-        if (!m) return;
-        var s2 = ev.getStartTime();
-        appts.push({ ev: ev, meta: m, min: s2.getHours() * 60 + s2.getMinutes() });
-      });
-      appts.sort(function (a, b) { return a.min - b.min; });
-      var doneTok = 0, nextTok = 0;
-      /* जो अभी अंदर है उसे हो गया */
-      appts.forEach(function (a) {
-        if ((a.meta.status || 'confirmed') === 'in_progress') {
-          setEventMeta_(a.ev, { status: 'done' });
-          doneTok = Number(a.meta.token) || 0;
-          a.meta.status = 'done';
+    return withLock_(function () {
+      var snap = rebuildSnap_(dq, dateQ);
+      if (op === 'late') {
+        snap.delayMin = Math.max(5, Math.min(180, Number(req.minutes) || 10));
+        writeSnap_(dq.code, dateQ, snap);
+      } else if (op === 'clearLate') {
+        snap.delayMin = 0;
+        writeSnap_(dq.code, dateQ, snap);
+      } else if (op === 'pause') {
+        snap.paused = true;
+        writeSnap_(dq.code, dateQ, snap);
+      } else if (op === 'resume') {
+        snap.paused = false;
+        writeSnap_(dq.code, dateQ, snap);
+      } else if (op === 'next') {
+        /* दो बार दबाने पर queue दो कदम न बढ़े */
+        if (snap.lastNext && (Date.now() - snap.lastNext) < 3000) throw new Error('TOO_FAST');
+        var calQ = calOf_(dq), cur = null, cand = null;
+        snap.items.forEach(function (x) {
+          if (!cur && (x.st === 'called' || x.st === 'in_consultation')) cur = x;
+        });
+        if (cur) {
+          var evC2 = calQ.getEventById(cur.i);
+          if (evC2) setEventMeta_(evC2, { status: 'completed' });
         }
-      });
-      /* अगला मरीज़ अंदर */
-      for (var i2 = 0; i2 < appts.length; i2++) {
-        var mm = appts[i2].meta.status || 'confirmed';
-        if (mm === 'confirmed') {
-          setEventMeta_(appts[i2].ev, { status: 'in_progress' });
-          nextTok = Number(appts[i2].meta.token) || 0;
-          break;
+        snap.items.forEach(function (x) {
+          if (cand) return;
+          if (cur && x.n <= cur.n) return;
+          if (x.st === 'waiting' || x.st === 'checked_in') cand = x;
+        });
+        if (cand) {
+          var evN = calQ.getEventById(cand.i);
+          if (evN) setEventMeta_(evN, { status: 'called' });
         }
+        snap = rebuildSnap_(dq, dateQ);
+        snap.lastNext = Date.now();
+        writeSnap_(dq.code, dateQ, snap);
+      } else if (op === 'setState') {
+        var want = String(req.state || '');
+        if (!stateOk_(want)) throw new Error('BAD_STATE');
+        var evS2 = calOf_(dq).getEventById(String(req.eventId || ''));
+        if (!evS2) throw new Error('EVENT_NOT_FOUND');
+        setEventMeta_(evS2, { status: want });
+        snap = rebuildSnap_(dq, dateQ);
+      } else {
+        throw new Error('BAD_OP');
       }
-      return { ok: true, doneToken: doneTok, currentToken: nextTok, day: st };
-    }
-    if (op === 'setStatus') {
-      var calS = calOf_(dq);
-      var evS = calS.getEventById(String(req.eventId || ''));
-      if (!evS) throw new Error('EVENT_NOT_FOUND');
-      var want = String(req.status || '');
-      if (['confirmed', 'in_progress', 'done'].indexOf(want) < 0) throw new Error('BAD_STATUS');
-      setEventMeta_(evS, { status: want });
-      return { ok: true };
-    }
-    throw new Error('BAD_OP');
+      cleanupQueue_();
+      return {
+        ok: true, queue: snap,
+        day: { paused: !!snap.paused, lateMinutes: Number(snap.delayMin) || 0, serving: Number(snap.serving) || 0 }
+      };
+    });
   }
 
   throw new Error('UNKNOWN_ACTION');
@@ -662,18 +810,19 @@ function reminders() {
       if (meta.status === 'done' || meta.status === 'cancelled') { setEventMeta_(ev, { reminderSent: 'skip' }); return; }
       if (!meta.email) { setEventMeta_(ev, { reminderSent: 'no-email' }); return; }
       var st = ev.getStartTime();
-      var dateS = st.getFullYear() + '-' + pad2_(st.getMonth() + 1) + '-' + pad2_(st.getDate());
+      var dateS = istDateISO_(st);
       var html = mailShell_('आपका appointment आने वाला है',
         '<p style="margin:0 0 10px;font-size:14px">नमस्ते <b>' + esc_(shortName_(meta.name)) + '</b> जी,</p>' +
         '<p style="margin:0 0 6px;font-size:14px">याद दिलाने के लिए: आपका appointment इस समय है.</p>' +
         mailRows_([['तारीख़ (Date)', prettyDate_(dateS)], ['समय (Time)', hhmm_(st) + ' बजे'],
-          ['डॉक्टर (Doctor)', shortName_(d.name)], ['टोकन (Token)', String(meta.token || '—')]]) +
+          ['डॉक्टर (Doctor)', shortName_(d.name)], ['अब का नंबर (Current number)', '#' + String(meta.token || '—')]]) +
         '<p style="margin:12px 0 0;font-size:13px;color:#5c6166">क्लिनिक पहुँचने पर अपना टोकन बताएँ. समय बदलना हो तो क्लिनिक को बताएँ.</p>');
-      var res = sendMail_(d, meta.email, 'याद दिलाना — ' + prettyDate_(dateS) + ' ' + hhmm_(st) + ' — ' + shortName_(d.clinic), html, d.clinic);
+      var res = sendMail_(d, meta.email, 'याद दिलाना — ' + prettyDate_(dateS) + ' ' + hhmm_(new Date(0, 0, 0, 0, istMinutesOf_(st))) + ' — ' + shortName_(d.clinic), html, d.clinic);
       setEventMeta_(ev, { reminderSent: (res.ok ? 'sent ' : 'fail ') + new Date().toISOString() });
       if (res.ok) sent++;
     });
   });
+  try { cleanupQueue_(); } catch (e2) { /* सफ़ाई न हो पाए तो भी मेल रुके नहीं */ }
   return { ok: true, sent: sent };
 }
 

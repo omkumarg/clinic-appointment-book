@@ -431,6 +431,13 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
 .switch-row{display:flex;align-items:center;gap:8px;font-size:14px;color:#22322e}
 .switch-row input{width:18px;height:18px}
 </style>
+<style>
+.st-select{margin-top:6px;font:inherit;font-size:12.5px;font-weight:600;color:#0b1f1c;
+  background:#fff;border:1px solid rgba(11,31,28,.18);border-radius:9px;padding:6px 9px;max-width:100%}
+.st-select.st-called,.st-select.st-in_consultation{background:#0f6f60;color:#fff;border-color:#0f6f60}
+.st-select.st-completed{background:#e8ede9;color:#3c4a46}
+.st-select.st-cancelled,.st-select.st-no_show{background:#fdecea;color:#a4342a;border-color:#e8b4ae}
+</style>
 </head>
 <body>
 <div class="app">
@@ -500,15 +507,14 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   </section>
 <section id="viewMine" hidden>
   <h2 class="h2">मेरी appointment</h2>
-  <p class="mini">वही फ़ोन नंबर डालें जिससे booking की थी. (Enter the phone you booked with.)</p>
-  <div class="field" style="margin:10px 0 8px">
-    <label for="minePhone">फ़ोन नंबर (Phone)</label>
-    <input id="minePhone" type="tel" inputmode="numeric" autocomplete="off" placeholder="98765 00013">
+  <p class="mini" id="mineHelp">confirmation मेल में "अपनी appointment देखें" वाला लिंक खोलें — यह स्क्रीन खुद ताज़ा होती रहेगी.</p>
+  <div id="mineList" style="margin-top:12px"></div>
+  <div class="field" style="margin:14px 0 8px">
+    <label for="mineLink">या लिंक यहाँ चिपकाएँ (Paste your link)</label>
+    <input id="mineLink" type="text" autocomplete="off" inputmode="url" placeholder="https://…?t=…">
   </div>
-  <button class="btn-primary" id="mineGo" type="button">देखें (Show my appointment)</button>
+  <button class="btn-sm" id="mineGo" type="button">देखें (Show)</button>
   <p class="note" id="mineNote" hidden></p>
-  <div id="mineList" style="margin-top:14px"></div>
-  <p class="mini" id="mineReminder" hidden></p>
 </section>
 </div>
 
@@ -687,6 +693,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     <button class="qbtn qbtn-main" id="qNext" type="button">अगला मरीज़ बुलाएँ</button>
     <button class="qbtn" id="qPause" type="button" aria-pressed="false">queue रोकें</button>
   </div>
+  <p class="mini" style="margin:0 0 8px">मरीज़ की स्क्रीन पर नंबर दिन के क्रम से बनता है — किसी के रद्द या समय बदलने पर सबका नंबर बदल सकता है.</p>
   <div class="queue-row q-late-row">
     <span class="q-label">डॉक्टर लेट:</span>
     <button class="qbtn qbtn-sm" type="button" data-late="10">10 मिनट</button>
@@ -1843,8 +1850,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     }
     step(!!(res.eventId || res.id), 'Calendar event', res.demo ? 'डेमो (असली नहीं)' : 'डॉक्टर के calendar में जुड़ गया');
     if (res.token) {
-      step(true, 'टोकन #' + res.token,
-        res.ahead > 0 ? ('आपसे पहले ' + res.ahead + ' मरीज़') : 'आपकी बारी पहले');
+      step(true, 'नंबर #' + res.token,
+        res.ahead > 0 ? ('अभी आपसे पहले ' + res.ahead + ' मरीज़') : 'अभी आपकी बारी पहले');
     }
     var patientMail = ctx.mails.filter(function (m) { return m.to === (p.email || ''); })[0];
     if (patientMail) {
@@ -1866,6 +1873,21 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     }
     body.appendChild(steps);
 
+    if (res.link) {
+      var lk = document.createElement('a');
+      lk.className = 'btn-sm';
+      lk.href = res.link;
+      lk.target = '_blank';
+      lk.rel = 'noopener';
+      lk.textContent = 'अपनी appointment देखें (status link)';
+      lk.style.display = 'inline-block';
+      lk.style.marginTop = '12px';
+      body.appendChild(lk);
+      var cav = text('p', 'mini');
+      cav.style.marginTop = '8px';
+      cav.textContent = 'नंबर दिन के क्रम से बनता है. किसी मरीज़ के रद्द होने या समय बदलने पर यह आगे-पीछे हो सकता है — लिंक में हमेशा ताज़ा नंबर दिखेगा.';
+      body.appendChild(cav);
+    }
     if (res.demo) {
       var warn = text('p', 'mini');
       warn.style.marginTop = '12px';
@@ -2561,7 +2583,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       toISO: rg.to + 'T23:59:59+05:30'
     }).then(function (d) {
       admin.loading = false;
-      admin.day = d.day || { state: 'ok', lateMinutes: 0 };
+      admin.day = d.day || { state: 'ok', lateMinutes: 0, paused: false };
       paintDayStatus();
       paintAdmin((d.events || []).map(itemFromEvent).filter(Boolean));
     }).catch(function (err) {
@@ -2614,8 +2636,18 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       if (it.reason) metaBits.push(it.reason);
       metaBits.push(prettyDate(it.date));
       main.appendChild(text('div', 'bk-meta', metaBits.join(' · ')));
-      if (it.kind === 'booking' && it.status && it.status !== 'confirmed') {
-        main.appendChild(text('span', 'st-chip st-' + it.status, STATUS_LABEL[it.status] || it.status));
+      if (it.kind === 'booking') {
+        var sel = document.createElement('select');
+        sel.className = 'st-select st-' + (it.status || 'waiting');
+        ST_ORDER.forEach(function (k) {
+          var o = document.createElement('option');
+          o.value = k;
+          o.textContent = ST_SHORT[k] || k;
+          if ((it.status || 'waiting') === k) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.addEventListener('change', function () { setStateFor(it.id, sel.value, sel); });
+        main.appendChild(sel);
       }
       head.appendChild(main);
       card.appendChild(head);
@@ -3073,6 +3105,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     var okBridge = /^https:\/\//i.test(b) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(b);
     if (!okBridge) b = '';
     LINK.on = true; LINK.code = code; LINK.bridge = b; LINK.panel = String(q.get('panel') || '') === '1';
+    LINK.access = String(q.get('t') || '').trim();
+    LINK.day = String(q.get('day') || '').trim();
     state.mode = b ? 'live' : 'demo';
     state.cfg.bridgeUrl = b;
     state.cfg.doctors = [{
@@ -3106,6 +3140,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       renderSlots();
       loadSlots(state.selDate);
       if (LINK.panel) setTimeout(pinSheetOpen, 500);
+      if (LINK.access) statusBegin(LINK.access, code, LINK.day);
     }).catch(function (err) {
       state.loading = false;
       linkFail('यह लिंक अभी नहीं खुल पाया (' + errText(err) + '). क्लिनिक से संपर्क करें.');
@@ -3258,6 +3293,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       action: 'saveDocs', adminKey: state.cfg.adminKey,
       clinic: state.cfg.clinic, adminEmail: state.cfg.adminEmail, daysAhead: state.cfg.daysAhead,
       reminderOn: !!state.cfg.reminderOn, reminderHours: state.cfg.reminderHours || 3,
+      linkBase: baseURL(),
       docs: rosterPayload()
     });
   }
@@ -3271,129 +3307,156 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       fromISO: rg.from + 'T00:00:00+05:30', toISO: rg.to + 'T23:59:59+05:30'
     }).then(function (d) { admin.pin = pin; return d; });
   }
-  /* ================= v5: token, queue, मेरी appointment ================= */
-  var STATUS_LABEL = {
-    confirmed: 'पक्का',
-    in_progress: 'अभी अंदर',
-    done: 'हो गया',
-    cancelled: 'रद्द'
+  /* ================= v6: मरीज़ का status (access link) + panel queue ================= */
+  var ST_LABEL = {
+    waiting: 'आपकी बारी का इंतज़ार है.',
+    checked_in: 'आप क्लिनिक पहुँच चुके हैं — डॉक्टर बुलाएँगे.',
+    called: 'आपका नंबर बुलाया गया है — काउंटर पर आएँ.',
+    in_consultation: 'अभी डॉक्टर के साथ आप हैं.',
+    completed: 'आपका appointment पूरा हुआ.',
+    cancelled: 'यह appointment रद्द है.',
+    no_show: 'आप नहीं आए — यह appointment छूट गई.'
   };
-  var mine = { loading: false, items: [], reminder: null, day: null };
+  var ST_SHORT = {
+    waiting: 'इंतज़ार',
+    checked_in: 'पहुँच गए',
+    called: 'बुलाया गया',
+    in_consultation: 'अंदर',
+    completed: 'पूरा',
+    cancelled: 'रद्द',
+    no_show: 'नहीं आए'
+  };
+  var ST_ORDER = ['waiting', 'checked_in', 'called', 'in_consultation', 'completed', 'cancelled', 'no_show'];
+  var POLL_MS = (function () {
+    try {
+      var q = new URLSearchParams(window.location.search);
+      var p = q.get('poll');
+      return p ? Math.max(800, Math.min(120000, parseInt(p, 10) || 20000)) : 20000;
+    } catch (e) { return 20000; }
+  })();
+  var STATUS = { access: '', code: '', date: '', data: null, timer: null, err: '', lastOk: 0, busy: false };
 
-  function minePhone() { return digitsOf((el('minePhone') || {}).value || '').slice(0, 10); }
-
-  function mineShow() {
-    var ph = minePhone();
-    var note = el('mineNote');
-    note.hidden = true;
-    if (ph.length !== 10) {
-      note.textContent = '10 अंकों का फ़ोन नंबर डालें. (Enter the 10-digit phone you booked with.)';
-      note.hidden = false;
-      return;
-    }
-    try { window.localStorage.setItem(KEY + '.phone', ph); } catch (e) { /* ignore */ }
-    mine.loading = true;
-    renderMine();
-    if (state.mode !== 'live') {
-      /* डेमो: इस फ़ोन में सेव bookings */
-      var items = (state.demo.bookings || []).filter(function (b) { return digitsOf(b.phone) === ph; })
-        .map(function (b, i) {
-          return {
-            id: b.id, date: b.date, time: b.time, endTime: '',
-            token: b.token || (i + 1), status: b.status || 'confirmed', ahead: 0,
-            day: { state: 'ok', lateMinutes: 0 }
-          };
-        });
-      mine.items = items;
-      mine.loading = false;
-      renderMine();
-      return;
-    }
-    bridgePost({ action: 'mine', code: docCode(curDoc()), phone: ph }).then(function (d) {
-      mine.items = (d.items || []);
-      mine.reminder = d.reminder || null;
-      mine.loading = false;
-      renderMine();
-    }).catch(function (err) {
-      mine.loading = false;
-      mine.items = [];
-      renderMine();
-      var n = el('mineNote');
-      n.hidden = false;
-      n.textContent = 'नहीं देख पाए: ' + errText(err);
-    });
+  /* ---------------- status (मरीज़) ---------------- */
+  function statusParamsFromLink(raw) {
+    var txt = String(raw || '').trim();
+    if (!txt) return null;
+    try {
+      var u = new URL(txt);
+      var t = u.searchParams.get('t');
+      if (!t) return null;
+      return { t: t, d: u.searchParams.get('d') || '', day: u.searchParams.get('day') || '' };
+    } catch (e) { return null; }
+  }
+  function statusBegin(access, code, day) {
+    STATUS.access = String(access || '').toLowerCase();
+    STATUS.code = String(code || '').toLowerCase() || docCode(curDoc());
+    STATUS.date = String(day || '') || istToday();
+    STATUS.err = '';
+    STATUS.data = null;
+    try { window.localStorage.setItem(KEY + '.access', STATUS.access); } catch (e) { /* ignore */ }
+    setView('mine');
+    renderStatus();
+    statusPoll();
+  }
+  function statusStop() {
+    if (STATUS.timer) { clearTimeout(STATUS.timer); STATUS.timer = null; }
+  }
+  function statusPoll() {
+    statusStop();
+    if (!STATUS.access) return;
+    if (document.hidden) return;                 /* सिर्फ़ दिखती स्क्रीन पर poll */
+    if (STATUS.busy) return;
+    STATUS.busy = true;
+    bridgePost({ action: 'status', code: STATUS.code, t: STATUS.access, date: STATUS.date })
+      .then(function (d) {
+        STATUS.busy = false;
+        STATUS.data = d.q || null;
+        STATUS.err = '';
+        STATUS.lastOk = Date.now();
+        renderStatus();
+        if (d.q && d.q.date) STATUS.date = d.q.date;
+      })
+      .catch(function (err) {
+        STATUS.busy = false;
+        var m = String((err && err.message) || '');
+        STATUS.err = (m === 'NOT_FOUND')
+          ? 'यह लिंक पुराना लगता है. क्लिनिक से नया लिंक लें.'
+          : 'इंटरनेट नहीं मिल रहा — फिर कोशिश हो रही है.';
+        renderStatus();
+      })
+      .then(function () {
+        statusStop();
+        if (STATUS.access && !document.hidden) STATUS.timer = setTimeout(statusPoll, POLL_MS);
+      });
   }
 
-  function dayStateText(day) {
-    if (!day) return '';
-    if (day.state === 'paused') return 'queue अभी रुकी हुई है';
-    if (day.state === 'late' && day.lateMinutes) return 'डॉक्टर अभी ' + day.lateMinutes + ' मिनट लेट चल रहे हैं';
-    return '';
-  }
-
-  function renderMine() {
+  function renderStatus() {
     var box = el('mineList');
     if (!box) return;
     clear(box);
-    var rem = el('mineReminder');
-    if (rem) {
-      if (mine.reminder && mine.reminder.on) {
-        rem.hidden = false;
-        rem.textContent = 'Appointment से ' + mine.reminder.hours + ' घंटे पहले ईमेल पर याद दिलाया जाएगा.';
-      } else {
-        rem.hidden = true;
-      }
-    }
-    if (mine.loading) {
-      box.appendChild(text('p', 'mini', 'देख रहे हैं…'));
+    var note = el('mineNote');
+    if (note) note.hidden = true;
+    if (!STATUS.access) return;
+
+    if (!STATUS.data) {
+      var p = text('p', 'mini', STATUS.err || 'देख रहे हैं…');
+      if (STATUS.err) p.className = 'note';
+      box.appendChild(p);
       return;
     }
-    if (!mine.items.length) {
-      var e = text('div', 'empty');
-      e.appendChild(text('p', 'empty-title', 'इस नंबर से कोई appointment नहीं'));
-      e.appendChild(text('p', 'empty-sub', 'फ़ोन नंबर जाँचें, या नई booking करें.'));
-      box.appendChild(e);
+    var q = STATUS.data;
+    var card = text('div', 'card mine-card' + (q.status === 'in_consultation' || q.status === 'called' ? ' is-now' : ''));
+
+    var head = text('div', 'mine-head');
+    head.appendChild(text('span', 'token-badge', 'नंबर #' + q.token));
+    head.appendChild(text('span', 'st-chip st-' + q.status, ST_SHORT[q.status] || '—'));
+    card.appendChild(head);
+
+    card.appendChild(text('div', 'mine-when', prettyDate(q.date) + ' · ' + weekdayOf(q.date) + ' · ' + q.time + ' बजे'));
+    card.appendChild(text('div', 'mine-doc', q.doctor));
+
+    var line = text('p', 'mine-line' + (q.status === 'in_consultation' || q.status === 'called' ? ' strong' : ''), ST_LABEL[q.status] || '');
+    card.appendChild(line);
+
+    if (q.paused) {
+      card.appendChild(text('p', 'mine-line warn', 'queue अभी रुकी हुई है.'));
+    } else if (q.lateMinutes) {
+      card.appendChild(text('p', 'mine-line warn', 'डॉक्टर अभी ' + q.lateMinutes + ' मिनट लेट चल रहे हैं.'));
+    }
+    if (q.status !== 'completed' && q.status !== 'cancelled' && q.status !== 'no_show') {
+      card.appendChild(text('p', 'mine-line',
+        q.ahead > 0 ? ('आपसे पहले ' + q.ahead + ' मरीज़ हैं.') : 'अगली बारी आपकी है.'));
+    }
+    card.appendChild(text('p', 'mine-note', 'यह अनुमान है — डॉक्टर के दिन पर निर्भर है. नंबर दिन के क्रम से बदल सकता है.'));
+
+    if (STATUS.err) card.appendChild(text('p', 'note', STATUS.err));
+    else {
+      var when = STATUS.lastOk ? new Date(STATUS.lastOk) : null;
+      var hh = when ? (when.getHours() < 10 ? '0' : '') + when.getHours() + ':' + (when.getMinutes() < 10 ? '0' : '') + when.getMinutes() : '';
+      card.appendChild(text('p', 'mini', 'अभी-अभी जाँचा' + (hh ? ' · ' + hh : '') + ' · खुद ताज़ा होता रहेगा'));
+    }
+    box.appendChild(card);
+  }
+
+  function statusFromPaste() {
+    var inp = el('mineLink');
+    var got = statusParamsFromLink(inp && inp.value);
+    if (!got) {
+      var n = el('mineNote');
+      n.hidden = false;
+      n.textContent = 'यह लिंक ठीक नहीं लगा. confirmation मेल वाला पूरा लिंक चिपकाएँ.';
       return;
     }
-    mine.items.forEach(function (it) {
-      var card = text('div', 'card mine-card' + (it.status === 'in_progress' ? ' is-now' : '') + (it.status === 'cancelled' ? ' is-cancelled' : ''));
-      var head = text('div', 'mine-head');
-      if (it.token) head.appendChild(text('span', 'token-badge', 'टोकन #' + it.token));
-      head.appendChild(text('span', 'st-chip st-' + (it.status || 'confirmed'), STATUS_LABEL[it.status] || 'पक्का'));
-      card.appendChild(head);
-
-      card.appendChild(text('div', 'mine-when', prettyDate(it.date) + ' · ' + weekdayOf(it.date) + ' · ' + it.time + ' बजे'));
-      card.appendChild(text('div', 'mine-doc', shortName(curDoc().name)));
-
-      if (it.status === 'cancelled') {
-        card.appendChild(text('p', 'mine-line muted', 'यह appointment रद्द हो गई है.'));
-      } else if (it.status === 'done') {
-        card.appendChild(text('p', 'mine-line muted', 'यह appointment पूरी हो गई.'));
-      } else if (it.day && it.day.state === 'paused') {
-        card.appendChild(text('p', 'mine-line warn', 'queue अभी रुकी हुई है — डॉक्टर शुरू होते ही आपकी बारी आएगी.'));
-        card.appendChild(text('p', 'mine-note', 'यह अनुमान है — डॉक्टर के समय पर निर्भर है.'));
-      } else {
-        var ds = dayStateText(it.day);
-        if (ds) card.appendChild(text('p', 'mine-line warn', ds));
-        if (it.status === 'in_progress') {
-          card.appendChild(text('p', 'mine-line strong', 'अभी आपकी बारी है.'));
-        } else if (it.ahead > 0) {
-          card.appendChild(text('p', 'mine-line', 'आपसे पहले ' + it.ahead + ' मरीज़ हैं.'));
-        } else {
-          card.appendChild(text('p', 'mine-line strong', 'अगली बारी आपकी है.'));
-        }
-        card.appendChild(text('p', 'mine-note', 'यह अनुमान है — डॉक्टर के समय पर निर्भर है.'));
-      }
-      box.appendChild(card);
-    });
+    statusBegin(got.t, got.d, got.day);
   }
 
   function openMine() {
-    var saved = '';
-    try { saved = window.localStorage.getItem(KEY + '.phone') || ''; } catch (e) { saved = ''; }
-    if (saved && el('minePhone') && !el('minePhone').value) el('minePhone').value = saved;
     setView('mine');
-    if (minePhone().length === 10) mineShow();
+    if (STATUS.access) { renderStatus(); statusPoll(); return; }
+    var saved = '';
+    try { saved = window.localStorage.getItem(KEY + '.access') || ''; } catch (e) { saved = ''; }
+    if (saved) { statusBegin(saved, '', ''); return; }
+    renderStatus();
   }
 
   /* ---------------- panel queue ---------------- */
@@ -3411,45 +3474,49 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       paintDayStatus();
       loadAdmin();
       toast(op === 'next'
-        ? (d && d.currentToken ? 'टोकन #' + d.currentToken + ' अंदर' : 'सूची पूरी')
+        ? ((d && d.day && d.day.serving) ? 'नंबर #' + d.day.serving + ' बुलाया' : 'सूची पूरी')
         : (label || 'ठीक'));
     }).catch(function (err) {
       paintDayStatus();
-      toast('नहीं हो पाया: ' + errText(err));
+      var m = String((err && err.message) || '');
+      if (m === 'QUEUE_BUSY') toast('क्लिनिक का दूसरा काम चल रहा है — फिर दबाएँ');
+      else if (m === 'PROPS_WRITE_FAILED' || m === 'QUEUE_STATE_FULL') toast('queue सेव नहीं हो पाई: ' + errText(err));
+      else toast('नहीं हो पाया: ' + errText(err));
     });
   }
   function paintDayStatus() {
     var box = el('adminDayStatus');
     if (!box) return;
-    var d = admin.day || { state: 'ok', lateMinutes: 0 };
+    var d = admin.day || { state: 'ok', lateMinutes: 0, paused: false };
     var bits = [];
-    if (d.state === 'late' && d.lateMinutes) bits.push('डॉक्टर ' + d.lateMinutes + ' मिनट लेट');
-    if (d.state === 'paused') bits.push('queue रुकी हुई');
+    if (d.lateMinutes) bits.push('डॉक्टर ' + d.lateMinutes + ' मिनट लेट');
+    if (d.paused) bits.push('queue रुकी हुई');
+    if (d.serving) bits.push('अंदर: #' + d.serving);
     var when = prettyDate(queueDate()) + ' (' + weekdayOf(queueDate()) + ')';
     box.textContent = 'queue · ' + when + ' — ' + (bits.length ? bits.join(' · ') : 'चल रही है');
     box.className = 'day-status' + (bits.length ? ' warn' : '');
     var pb = el('qPause');
     if (pb) {
-      pb.setAttribute('aria-pressed', String(d.state === 'paused'));
-      pb.textContent = d.state === 'paused' ? 'queue चालू करें' : 'queue रोकें';
+      pb.setAttribute('aria-pressed', String(!!d.paused));
+      pb.textContent = d.paused ? 'queue चालू करें' : 'queue रोकें';
     }
   }
 
   function initMine() {
     if (el('navMine')) el('navMine').addEventListener('click', openMine);
-    if (el('mineGo')) el('mineGo').addEventListener('click', mineShow);
-    if (el('minePhone')) {
-      el('minePhone').addEventListener('input', function () {
-        var d = digitsOf(this.value).slice(0, 10);
-        this.value = d.length <= 5 ? d : d.slice(0, 5) + ' ' + d.slice(5);
-      });
-      el('minePhone').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') mineShow();
-      });
+    if (el('mineGo')) el('mineGo').addEventListener('click', statusFromPaste);
+    if (el('mineLink')) {
+      el('mineLink').addEventListener('keydown', function (e) { if (e.key === 'Enter') statusFromPaste(); });
     }
-    if (el('qNext')) el('qNext').addEventListener('click', function () { queueRun('next', null, 'अगला मरीज़'); });
+    if (el('qNext')) el('qNext').addEventListener('click', function () {
+      var b = el('qNext');
+      if (b.disabled) return;
+      b.disabled = true;
+      setTimeout(function () { b.disabled = false; }, 3200);
+      queueRun('next', null, 'अगला मरीज़');
+    });
     if (el('qPause')) el('qPause').addEventListener('click', function () {
-      var paused = (admin.day && admin.day.state === 'paused');
+      var paused = !!(admin.day && admin.day.paused);
       queueRun(paused ? 'resume' : 'pause', null, paused ? 'queue चालू' : 'queue रोकी');
     });
     if (el('qLateClear')) el('qLateClear').addEventListener('click', function () { queueRun('clearLate', null, 'ठीक है'); });
@@ -3459,6 +3526,16 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
         queueRun('late', { minutes: m }, 'डॉक्टर ' + m + ' मिनट लेट');
       });
     });
+    /* सिर्फ़ दिखती स्क्रीन पर poll */
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) statusStop(); else if (STATUS.access) statusPoll();
+    });
+    window.addEventListener('pagehide', statusStop);
+  }
+
+  function setStateFor(eventId, state, sel) {
+    if (sel) sel.disabled = true;
+    queueRun('setState', { eventId: eventId, state: state }, 'हालत बदली');
   }
 
 })();
