@@ -509,11 +509,13 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   <h2 class="h2">मेरी appointment</h2>
   <p class="mini" id="mineHelp">confirmation मेल में "अपनी appointment देखें" वाला लिंक खोलें — यह स्क्रीन खुद ताज़ा होती रहेगी.</p>
   <div id="mineList" style="margin-top:12px"></div>
-  <div class="field" style="margin:14px 0 8px">
-    <label for="mineLink">या लिंक यहाँ चिपकाएँ (Paste your link)</label>
-    <input id="mineLink" type="text" autocomplete="off" inputmode="url" placeholder="https://…?t=…">
+  <div id="minePaste">
+    <div class="field" style="margin:14px 0 8px">
+      <label for="mineLink">या लिंक यहाँ चिपकाएँ (Paste your link)</label>
+      <input id="mineLink" type="text" autocomplete="off" inputmode="url" placeholder="https://…?t=…">
+    </div>
+    <button class="btn-sm" id="mineGo" type="button">देखें (Show)</button>
   </div>
-  <button class="btn-sm" id="mineGo" type="button">देखें (Show)</button>
   <p class="note" id="mineNote" hidden></p>
 </section>
 </div>
@@ -1526,13 +1528,16 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   }
 
   function renderMode() {
-    var live = state.mode === 'live';
+    /* v7: 'live' सिर्फ़ जाँच पास होने पर — bridge होने भर से नहीं */
+    var live = state.mode === 'live' && (LINK.on || LIVE.state === 'live');
     var doc = curDoc();
     el('clinicName').textContent = doc.clinic;
     var pill = el('modePill');
     pill.className = 'pill' + (live ? '' : ' demo');
     pill.firstChild.className = 'dot' + (live ? '' : ' demo');
-    el('modeText').textContent = live ? 'Google जुड़ा है' : 'डेमो मोड';
+    el('modeText').textContent = live
+      ? (LINK.on ? 'Google जुड़ा है' : 'चालू है')
+      : (state.cfg.bridgeUrl ? 'सेटअप — जाँच बाकी' : 'डेमो मोड');
     var calPill = el('calPill');
     if (live && state.info) {
       calPill.hidden = false;
@@ -2170,22 +2175,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   }
   function pingBridge() {
     if (!state.cfg.bridgeUrl) return;
-    bridgePost({ action: 'ping' }).then(function (d) {
-      state.mode = 'live';
-      state.info = d;
-      if (d.email && !state.cfg.doctorEmail) state.cfg.doctorEmail = d.email;
-      if (!state.cfg.adminEmail && d.email) state.cfg.adminEmail = d.email;
-      saveStore();
-      paintGoogleState();
-      renderMode();
-      loadSlots(state.selDate);
-    }).catch(function () {
-      state.mode = 'demo';
-      state.info = null;
-      paintGoogleState();
-      renderMode();
-      loadSlots(state.selDate);
-    });
+    liveTest(false);            /* v7: ping भर काफ़ी नहीं — पूरी जाँच (ping + doc + कल के slots) */
   }
   function connectBridge() {
     var url = el('sBridge').value.trim();
@@ -2199,25 +2189,14 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     saveStore();
     el('sGoogleState').textContent = 'जाँच हो रही है…';
     el('sGoogleState').style.color = 'var(--ink-2)';
-    bridgePost({ action: 'ping' }).then(function (d) {
-      state.mode = 'live';
-      state.info = d;
-      if (d.email) {
-        state.cfg.doctorEmail = d.email;
-        if (!state.cfg.adminEmail) state.cfg.adminEmail = d.email;
+    liveTest(true, function (ok, info) {
+      if (ok) {
+        el('sGoogleState').textContent = 'जाँच पास — चालू है' + (info ? ' (calendar: ' + info + ')' : '');
+        el('sGoogleState').style.color = 'var(--accent)';
+      } else {
+        el('sGoogleState').textContent = 'जाँच पास नहीं: ' + info;
+        el('sGoogleState').style.color = 'var(--danger)';
       }
-      saveStore();
-      paintGoogleState();
-      renderMode();
-      loadSlots(state.selDate);
-      toast('Google जुड़ गया ✓');
-    }).catch(function (err) {
-      state.mode = 'demo';
-      state.info = null;
-      paintGoogleState();
-      renderMode();
-      el('sGoogleState').textContent = 'नहीं जुड़ पाया: ' + errText(err) + '. Deployment में "Who has access: Anyone" जाँचें.';
-      el('sGoogleState').style.color = 'var(--danger)';
     });
   }
   function disconnectBridge() {
@@ -2295,6 +2274,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
 
   function init() {
     loadStore();
+    prefillFromURL();          /* v7: ?c=…&n=… — क्लिनिक का अपना लिंक, नाम पहले से भरा */
+    liveInit();                /* v7: draft / setup / live — तीन हालत */
     state.selDate = istToday();
     bind();
     initAdmin();
@@ -3396,6 +3377,10 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     clear(box);
     var note = el('mineNote');
     if (note) note.hidden = true;
+    /* लिंक से आए हैं तो चिपकाने वाला डिब्बा दिखाने की ज़रूरत नहीं */
+    var paste = el('minePaste'), help = el('mineHelp');
+    if (paste) paste.hidden = !!STATUS.access;
+    if (help) help.hidden = !!STATUS.access;
     if (!STATUS.access) return;
 
     if (!STATUS.data) {
@@ -3536,6 +3521,233 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   function setStateFor(eventId, state, sel) {
     if (sel) sel.disabled = true;
     queueRun('setState', { eventId: eventId, state: state }, 'हालत बदली');
+  }
+
+
+  /* ================= v7: लिंक की तीन हालत — draft / setup / live =================
+     'live' तभी जब जाँच पास हो: bridge जवाब दे, डॉक्टर का calendar लौटाए,
+     और कल के खाली समय की पढ़ाई वापस आए. तब तक न हरा निशान, न "चालू". */
+
+  var OPERATOR_WA = '918709277461';
+  var LIVE = { state: 'draft', reason: '', at: 0, calendar: '', checking: false };
+
+  function liveStoreKey() { return KEY + '.live'; }
+  function liveRead() {
+    try { return JSON.parse(window.localStorage.getItem(liveStoreKey()) || 'null'); } catch (e) { return null; }
+  }
+  function liveWrite(stateName, reason, calendar) {
+    var rec = { state: stateName, reason: reason || '', at: Date.now(), bridge: state.cfg.bridgeUrl || '', calendar: calendar || '' };
+    try { window.localStorage.setItem(liveStoreKey(), JSON.stringify(rec)); } catch (e) { /* ignore */ }
+    LIVE.state = rec.state; LIVE.reason = rec.reason; LIVE.at = rec.at; LIVE.calendar = rec.calendar;
+    renderLive();
+  }
+  function liveInit() {
+    var rec = liveRead(), b = state.cfg.bridgeUrl || '';
+    if (!b) {
+      LIVE.state = 'draft'; LIVE.reason = ''; LIVE.calendar = ''; LIVE.at = 0;
+    } else if (rec && rec.state === 'live' && rec.bridge === b) {
+      LIVE.state = 'live'; LIVE.calendar = rec.calendar || ''; LIVE.at = rec.at || 0;
+      state.mode = 'live';
+    } else {
+      LIVE.state = 'pending'; LIVE.reason = (rec && rec.reason) || ''; LIVE.calendar = ''; LIVE.at = 0;
+      state.mode = 'demo';
+    }
+    renderLive();
+  }
+
+  function liveBtn(label, fn, solid) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.style.cssText = 'font-family:inherit;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:8px;cursor:pointer;' +
+      (solid ? 'background:var(--ink);color:#fff;border:1px solid var(--ink)' : 'background:#fff;color:var(--ink);border:1px solid rgba(23,25,28,.25)');
+    b.addEventListener('click', fn);
+    return b;
+  }
+
+  function renderLive() {
+    var bar = document.getElementById('liveBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'liveBar';
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    bar.style.cssText = 'font-family:inherit;font-size:13px;line-height:1.45;padding:9px 13px;display:flex;gap:9px;' +
+      'align-items:center;flex-wrap:wrap;border-bottom:1px solid rgba(23,25,28,.10);position:relative;z-index:3';
+    while (bar.firstChild) bar.removeChild(bar.firstChild);
+    if (LINK.on) { bar.style.display = 'none'; return; }   /* मरीज़ के लिंक पर यह पट्टी नहीं */
+    bar.style.display = 'flex';
+
+    var s = LIVE.state;
+    bar.style.background = s === 'live' ? 'var(--accent-soft)' : (s === 'pending' ? '#fdf3e7' : 'var(--ground)');
+
+    var txt = document.createElement('div');
+    txt.style.cssText = 'flex:1 1 200px;min-width:180px';
+
+    if (s === 'live') {
+      var dot = document.createElement('span');
+      dot.style.cssText = 'width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;margin-right:7px';
+      txt.appendChild(dot);
+      var b1 = document.createElement('b');
+      b1.textContent = 'चालू है';
+      txt.appendChild(b1);
+      var rest = document.createElement('span');
+      rest.textContent = (LIVE.calendar ? ' · ' + LIVE.calendar : '') + (LIVE.at ? ' · जाँच ' + liveAgo(LIVE.at) : '');
+      rest.style.color = 'var(--ink-2)';
+      txt.appendChild(rest);
+    } else if (s === 'pending') {
+      var b2 = document.createElement('b');
+      b2.textContent = 'अभी चालू नहीं है';
+      txt.appendChild(b2);
+      var r2 = document.createElement('span');
+      r2.textContent = ' · ' + (LIVE.reason || 'जाँच बाकी — सेटअप पूरा करें.');
+      r2.style.color = 'var(--ink-2)';
+      txt.appendChild(r2);
+      var d2 = document.createElement('div');
+      d2.textContent = 'जाँच में डॉक्टर के calendar पर एक टेस्ट appointment बनता है और उसी समय मिटा दिया जाता है; टेस्ट मेल सिर्फ़ डॉक्टर के पते पर जाता है.';
+      d2.style.cssText = 'font-size:11.5px;color:var(--ink-2);opacity:.8;margin-top:3px;line-height:1.4';
+      txt.appendChild(d2);
+    } else {
+      var b3 = document.createElement('b');
+      b3.textContent = 'यह लिंक बन गया है, अभी चालू नहीं है.';
+      txt.appendChild(b3);
+      var r3 = document.createElement('span');
+      r3.textContent = ' Google जोड़ने के बाद जाँच चलाएँ.';
+      r3.style.color = 'var(--ink-2)';
+      txt.appendChild(r3);
+    }
+    bar.appendChild(txt);
+
+    var acts = document.createElement('div');
+    acts.style.cssText = 'display:flex;gap:7px;flex-wrap:wrap';
+    if (s === 'live') {
+      acts.appendChild(liveBtn('फिर जाँचें', function () { liveTest(true); }, false));
+      acts.appendChild(liveBtn('Om को बताएँ', liveNotifyOperator, false));
+    } else {
+      acts.appendChild(liveBtn(s === 'draft' ? 'सेटअप खोलें' : 'जाँच करें', function () {
+        if (!state.cfg.bridgeUrl) { fillSetup(); openSheet('setupSheet'); return; }
+        liveTest(true);
+      }, true));
+      if (state.cfg.bridgeUrl) {
+        acts.appendChild(liveBtn('सेटअप', function () { fillSetup(); openSheet('setupSheet'); }, false));
+      }
+    }
+    bar.appendChild(acts);
+  }
+
+  function liveAgo(t) {
+    var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (m < 1) return 'अभी';
+    if (m < 60) return m + ' मिनट पहले';
+    var h = Math.round(m / 60);
+    if (h < 24) return h + ' घंटे पहले';
+    return Math.round(h / 24) + ' दिन पहले';
+  }
+
+  function liveWhy(err, steps) {
+    var code = String((err && err.message) || err || '');
+    if (!steps.ping) return 'bridge जवाब नहीं दे रहा — URL या "Who has access" जाँचें.';
+    if (!steps.doc) return 'bridge ने डॉक्टर का record नहीं दिया — सेटअप एक बार सेव करें.';
+    if (code === 'NO_CALENDAR') return 'डॉक्टर का calendar सेट नहीं है — सेटअप में चुनें.';
+    if (!steps.slots) return 'कल के खाली समय नहीं पढ़े जा सके.';
+    return code || 'जाँच पूरी नहीं हो पाई.';
+  }
+
+  /* चार जाँच — चारों पास हों तभी live:
+     1) calendar की खाली-समय पढ़ाई  2) टेस्ट appointment बना और मिटा
+     3) टेस्ट मेल डॉक्टर के पते पर   4) queue endpoint का जवाब */
+  var LIVE_CHECKS = ['calendar', 'booking', 'mail', 'queue'];
+  var LIVE_LABEL = {
+    calendar: 'calendar की खाली-समय पढ़ाई',
+    booking: 'टेस्ट appointment (बनाकर मिटाना)',
+    mail: 'टेस्ट मेल',
+    queue: 'queue का जवाब'
+  };
+
+  function liveFirstFail(checks) {
+    for (var i = 0; i < LIVE_CHECKS.length; i++) {
+      var k = LIVE_CHECKS[i], c = checks && checks[k];
+      if (!c || !c.ok) {
+        var why = (c && c.why) ? String(c.why) : '';
+        return LIVE_LABEL[k] + ' पूरी नहीं हुई' + (why ? ' — ' + why : '.');
+      }
+    }
+    return '';
+  }
+
+  function liveTest(verbose, cb) {
+    if (LIVE.checking) return;
+    if (!state.cfg.bridgeUrl) {
+      liveWrite('draft', '');
+      if (cb) cb(false, 'bridge नहीं जुड़ा');
+      return;
+    }
+    LIVE.checking = true;
+    renderLive();
+    var doc = curDoc();
+    var code = docCode(doc);
+    bridgePost({ action: 'health', code: code, adminKey: state.cfg.adminKey || '' })
+      .then(function (d) {
+        if (!d || d.ok === false) throw new Error((d && d.error) || 'HEALTH_FAIL');
+        var fail = liveFirstFail(d.checks || {});
+        LIVE.checking = false;
+        if (fail) {
+          state.mode = 'demo';
+          liveWrite('pending', fail);
+          paintGoogleState();
+          renderMode();
+          if (verbose) toast('जाँच अधूरी: ' + fail);
+          if (cb) cb(false, fail);
+          return;
+        }
+        var cal = String(d.calendar || doc.calendarId || '');
+        state.mode = 'live';
+        state.info = state.info || {};
+        if (state.info) state.info.calendar = cal;
+        saveStore();
+        liveWrite('live', '', cal);
+        paintGoogleState();
+        renderMode();
+        loadSlots(state.selDate);
+        if (verbose) toast('चारों जाँच पास — चालू है ✓');
+        if (cb) cb(true, cal);
+      })
+      .catch(function (err) {
+        LIVE.checking = false;
+        var code2 = String((err && err.message) || err || '');
+        var why;
+        if (code2 === 'ADMIN_KEY_WRONG') why = 'admin key मेल नहीं खा रही — सेटअप में डाली key जाँचें.';
+        else if (code2 === 'NO_DOCTOR') why = 'bridge पर इस डॉक्टर का record नहीं है — सेटअप एक बार सेव करें.';
+        else if (/fetch|network|load failed/i.test(code2)) why = 'bridge से बात नहीं हो पाई — URL या internet जाँचें.';
+        else why = 'जाँच नहीं चल पाई: ' + code2;
+        state.mode = 'demo';
+        liveWrite('pending', why);
+        paintGoogleState();
+        renderMode();
+        if (verbose) toast('जाँच नहीं चली: ' + why);
+        if (cb) cb(false, why);
+      });
+  }
+
+  function liveNotifyOperator() {
+    var msg = 'CareSetu: ' + shortName(state.cfg.clinic) + ' चालू हो गया — जाँच पास. डॉक्टर: ' + shortName(state.cfg.doctor);
+    try { window.open('https://wa.me/' + OPERATOR_WA + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } catch (e) { /* ignore */ }
+  }
+
+  /* ?c=…&n=… — क्लिनिक का अपना लिंक: इस फ़ोन में पहले से सेटअप न हो तो नाम भर दें */
+  function prefillFromURL() {
+    var q;
+    try { q = new URLSearchParams(window.location.search); } catch (e) { return; }
+    var c = String(q.get('c') || '').trim().slice(0, 60);
+    var n = String(q.get('n') || '').trim().slice(0, 60);
+    if (!c && !n) return;
+    var raw = null;
+    try { raw = window.localStorage.getItem(KEY); } catch (e) { raw = null; }
+    if (raw) return;
+    var d = curDoc();
+    if (c) { state.cfg.clinic = c; if (d) d.clinic = c; }
+    if (n) { state.cfg.doctor = n; if (d) d.name = n; }
+    saveStore();
   }
 
 })();
