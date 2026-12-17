@@ -306,6 +306,7 @@ button{cursor:pointer}
 .footnote a,.mini a{color:var(--accent-2)}
 
 /* ---------- v3 doctor panel ---------- */
+#viewAdmin{max-width:480px;margin:0 auto;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
 .admin-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 0 10px}
 .admin-title{flex:1;min-width:0}
 .admin-title h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}
@@ -1877,9 +1878,8 @@ button{cursor:pointer}
     admin.unlocked = true;
     if (!admin.docId || !doctors().some(function (d) { return d.id === admin.docId; })) admin.docId = state.cfg.activeDoctor;
     closeSheet();
-    el('viewBook').hidden = true;
-    el('viewDay').hidden = true;
     el('viewAdmin').hidden = false;
+    document.querySelector('.app').style.display = 'none';
     document.querySelector('.nav').style.display = 'none';
     location.hash = '#doctor';
     loadAdmin();
@@ -1888,6 +1888,7 @@ button{cursor:pointer}
     closeSheet();
     admin.unlocked = false;
     el('viewAdmin').hidden = true;
+    document.querySelector('.app').style.display = '';
     document.querySelector('.nav').style.display = '';
     if (location.hash === '#doctor') location.hash = '';
     setView('book');
