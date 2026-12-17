@@ -1,0 +1,134 @@
+/**
+ * क्लिनिक booking bridge — Google Apps Script
+ * ------------------------------------------------------------
+ * यह script डॉक्टर के Google account से चलता है:
+ *   • Calendar से खाली/भरे समय पढ़ता है
+ *   • booking पर Calendar event बनाता है
+ *   • मरीज़ और admin को confirmation मेल भेजता है
+ *
+ * सेटअप: script.google.com → नया project → यह पूरा code paste → Save
+ *        Deploy → New deployment → Web app
+ *        Execute as: Me  |  Who has access: Anyone
+ *        Deploy → Authorize (एक बार Allow) → /exec वाला URL copy
+ */
+
+/* कौन सा calendar? 'primary' = डॉक्टर का main calendar.
+   अलग calendar चाहिए तो उसकी ID डालें (जैसे 'abc123@group.calendar.google.com'). */
+var CALENDAR_ID = 'primary';
+
+function doGet() {
+  return json(publicInfo());
+}
+
+function doPost(e) {
+  var out;
+  try {
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var a = req.action;
+    if (a === 'ping') out = publicInfo();
+    else if (a === 'slots') out = slotsFor(req);
+    else if (a === 'day') out = dayFor(req);
+    else if (a === 'book') out = book(req);
+    else out = { ok: false, error: 'unknown_action' };
+  } catch (err) {
+    out = { ok: false, error: String(err) };
+  }
+  return json(out);
+}
+
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function cal() {
+  return CALENDAR_ID === 'primary'
+    ? CalendarApp.getDefaultCalendar()
+    : CalendarApp.getCalendarById(CALENDAR_ID);
+}
+
+function publicInfo() {
+  var c = cal();
+  return {
+    ok: true,
+    app: 'clinic-bridge',
+    v: 2,
+    email: Session.getEffectiveUser().getEmail(),
+    calendar: c ? c.getName() : '(calendar not found)',
+    tz: c ? c.getTimeZone() : ''
+  };
+}
+
+function dayStart(iso) {
+  var p = String(iso).split('-');
+  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
+}
+
+function slotsFor(req) {
+  var c = cal();
+  if (!c) return { ok: false, error: 'NO_CALENDAR' };
+  var s = dayStart(req.date);
+  var e = new Date(s.getTime() + 24 * 3600 * 1000);
+  var busy = c.getEvents(s, e).map(function (ev) {
+    return {
+      start: ev.getStartTime().toISOString(),
+      end: ev.getEndTime().toISOString(),
+      allDay: ev.isAllDayEvent(),
+      title: ev.getTitle()
+    };
+  });
+  return { ok: true, date: req.date, calendar: c.getName(), busy: busy };
+}
+
+function dayFor(req) {
+  var c = cal();
+  if (!c) return { ok: false, error: 'NO_CALENDAR' };
+  var s = dayStart(req.date);
+  var e = new Date(s.getTime() + 24 * 3600 * 1000);
+  var evs = c.getEvents(s, e).map(function (ev) {
+    return {
+      id: ev.getId(),
+      title: ev.getTitle(),
+      start: ev.getStartTime().toISOString(),
+      end: ev.getEndTime().toISOString(),
+      description: ev.getDescription() || '',
+      allDay: ev.isAllDayEvent()
+    };
+  });
+  return { ok: true, date: req.date, events: evs };
+}
+
+function book(req) {
+  var c = cal();
+  if (!c) return { ok: false, error: 'NO_CALENDAR' };
+  var start = new Date(req.startISO);
+  var end = new Date(req.endISO);
+
+  /* वही समय पहले से भरा है? तो दोबारा booking न हो. */
+  var clash = c.getEvents(start, end).filter(function (ev) {
+    return !ev.isAllDayEvent() && ev.getStartTime() < end && start < ev.getEndTime();
+  });
+  if (clash.length) return { ok: false, error: 'SLOT_TAKEN' };
+
+  var opts = { description: req.description || '', sendInvites: false };
+  if (req.guestEmail) opts.guests = req.guestEmail;
+  var ev = c.createEvent(req.title || 'Appointment', start, end, opts);
+
+  var sent = [];
+  (req.mails || []).forEach(function (m) {
+    if (!m || !m.to) return;
+    try {
+      MailApp.sendEmail({
+        to: m.to,
+        subject: m.subject,
+        htmlBody: m.html,
+        name: m.fromName || 'Clinic'
+      });
+      sent.push({ to: m.to, ok: true });
+    } catch (err) {
+      sent.push({ to: m.to, ok: false, error: String(err) });
+    }
+  });
+
+  return { ok: true, eventId: ev.getId(), mails: sent };
+}

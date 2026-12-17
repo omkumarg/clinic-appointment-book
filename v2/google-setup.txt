@@ -1,0 +1,56 @@
+क्लिनिक booking v2 — Google जोड़ने के steps (एक बार)
+=====================================================
+
+यह काम उसी Google account से करें जो क्लिनिक का है (डॉक्टर का Gmail).
+पूरा काम ~5 मिनट. कोई Google Cloud project, कोई billing, कोई verification नहीं.
+
+1)  इस link को खोलें (उसी Google account से sign in रहें):
+    https://script.google.com/home/projects/create
+
+2)  ऊपर "Untitled project" की जगह नाम लिखें:  क्लिनिक booking
+
+3)  अंदर जो code पहले से लिखा है (function myFunction() { ... }) उसे पूरा मिटा दें:
+    Ctrl+A फिर Delete.
+
+4)  इस link से पूरा bridge code copy करें:
+    https://omkumarg.github.io/clinic-appointment-book/v2/clinic-bridge.gs.txt
+    (phone पर: link खोलें → सारा text select करें → Copy)
+
+5)  Script editor में paste करें → Save (Ctrl+S या 💾).
+
+6)  ऊपर दाईं ओर  Deploy  →  New deployment
+    →  ⚙ (Select type)  →  Web app
+
+7)  ये तीन चीज़ें सेट करें:
+      Description       : v2
+      Execute as        : Me  (आपका Google account)
+      Who has access    : Anyone
+    फिर  Deploy.
+
+8)  "Authorize access" आएगा → अपना Google account चुनें.
+    "Google hasn't verified this app" दिखे तो:
+      Advanced  →  Go to क्लिनिक booking (unsafe)  →  Allow
+    (यही एक approval click है. यह script आपका ही है और आपके ही account में चलता है,
+     इसलिए Google इसे "unverified" दिखाता है — कोई review की ज़रूरत नहीं.)
+
+9)  अब "Web app URL" दिखेगा — वह copy करें. ऐसा दिखता है:
+      https://script.google.com/macros/s/AKfy.../exec
+
+10) ऐप खोलें → ऊपर दाईं ओर ⚙ (सेटअप) → "Google bridge URL" में वह URL paste करें
+    →  "जोड़ें व जाँचें" दबाएँ.
+    हरे रंग में "Google जुड़ा है" और Calendar का नाम दिख जाए तो काम हो गया.
+
+जाँच (test)
+-----------
+• ऐप में कोई खाली समय चुनें → नाम, फ़ोन, अपना ईमेल डालें → "Booking पक्की करें".
+• Doctor के Google Calendar में उस समय event दिखेगा.
+• मरीज़ के ईमेल और admin ईमेल — दोनों पर confirmation मेल आएगा.
+
+ध्यान रखें
+----------
+• यह URL एक चाबी जैसा है — किसी को न दें. बदलना हो तो Deploy → Manage deployments
+  → नया version बनाएँ (पुराना URL बदल जाएगा).
+• Gmail की free limit: ~100 मेल/दिन (सामान्य Gmail account).
+• अलग calendar चाहिए तो script में CALENDAR_ID बदलें
+  ('primary' की जगह उस calendar की ID).
+• Google न जोड़ें तो भी ऐप चलता रहेगा — डेमो मोड में (booking सिर्फ़ उसी फ़ोन में सेव).
