@@ -1381,6 +1381,11 @@ button{cursor:pointer}
       el('bookWhere').textContent = shortName(state.cfg.doctor) + ' · ' + state.cfg.slotMinutes + ' मिनट · ' +
         (state.mode === 'live' ? 'Google Calendar' : 'डेमो मोड');
       el('bookNote').hidden = true;
+      /* हर नए मरीज़ के लिए खाली form — पिछले मरीज़ का नाम/फ़ोन/ईमेल न रहे. */
+      el('pname').value = '';
+      el('pphone').value = '';
+      el('pemail').value = '';
+      el('pnote').value = '';
       openSheet('bookSheet');
     });
     el('confirmBookBtn').addEventListener('click', confirmBook);
