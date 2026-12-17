@@ -2971,7 +2971,9 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       windows: [], slotMinutes: 20, pin: ''
     }];
     state.cfg.activeDoctor = state.cfg.doctors[0].id;
+    state.cfg.doctors[0].clinic = 'क्लिनिक';
     document.body.classList.add('link-mode');
+    renderMode();                 /* इस फ़ोन में पहले से पड़ा कॉन्फ़िग तुरंत हटाएँ */
     if (el('settingsBtn')) el('settingsBtn').style.display = 'none';
     if (el('docChips')) el('docChips').hidden = true;
     if (!b) { linkFail('इस QR में bridge URL नहीं है. क्लिनिक से नया QR लें.'); return true; }
