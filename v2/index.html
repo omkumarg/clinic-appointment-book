@@ -733,6 +733,23 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     <p class="mini">यह PIN इस फ़ोन का casual लॉक है — पास वाले को panel से रोकता है, security नहीं. panel के असली कामों की जाँच Google bridge पर होती है.</p>
   </div>
 
+  <div class="setup-block" id="slotBlock" style="margin:0 0 16px">
+    <h3>हर मरीज़ का समय</h3>
+    <p class="mini" id="slotStateLine" style="margin-top:0">—</p>
+    <div class="chips" id="slotQuick">
+      <button class="qbtn qbtn-sm" type="button" data-min="10">10 मिनट</button>
+      <button class="qbtn qbtn-sm" type="button" data-min="15">15 मिनट</button>
+      <button class="qbtn qbtn-sm" type="button" data-min="20">20 मिनट</button>
+      <button class="qbtn qbtn-sm" type="button" data-min="30">30 मिनट</button>
+    </div>
+    <div class="row2" style="margin-top:10px">
+      <input id="slotCustom" type="number" min="5" max="180" step="1" inputmode="numeric" autocomplete="off" placeholder="5-180 मिनट">
+      <button class="btn-sm primary" id="slotSave" type="button">सेव करें</button>
+    </div>
+    <p class="note" id="slotErr" hidden></p>
+    <p class="mini">5 से 180 मिनट तक कोई भी पूरा नंबर. पहले से बुक appointments अपनी जगह पर रहते हैं — नई देरी सिर्फ़ खाली slots पर लगती है, इसलिए चलते दिन में बदलने से किसी की बुकिंग नहीं हिलती.</p>
+  </div>
+
   <div class="list" id="adminList"></div>
   <p class="footnote" id="adminFoot"></p>
 </section>
@@ -2426,6 +2443,53 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     pinStateRefresh();
     openSheet('pinSheet');
   }
+  /* ---- panel से ही हर मरीज़ का समय ---- */
+  function slotStateRefresh() {
+    var line = el('slotStateLine');
+    if (!line) return;
+    var d = adminDoc ? adminDoc() : curDoc();
+    line.textContent = 'अभी ' + slotClamp(d && d.slotMinutes) + ' मिनट';
+    var inp = el('slotCustom');
+    if (inp && document.activeElement !== inp) inp.value = '';
+  }
+  function slotSetValue(v) {
+    var d = adminDoc ? adminDoc() : curDoc();
+    var err = el('slotErr');
+    var n = Number(v);
+    if (!d) return;
+    if (!isFinite(n) || Math.round(n) !== n || n < 5 || n > 180) {
+      if (err) {
+        err.textContent = '5 से 180 के बीच पूरा नंबर डालें — अभी "' + v + '" है. (Enter a whole number of minutes, 5 to 180.)';
+        err.hidden = false;
+      }
+      return;
+    }
+    if (err) err.hidden = true;
+    d.slotMinutes = n;
+    if (state.cfg.doctors.length === 1) state.cfg.slotMinutes = n;
+    /* इस फ़ोन की token registry में भी लिख दें, ताकि मरीज़ का लिंक इसी देरी से चले */
+    try {
+      var reg = JSON.parse(window.localStorage.getItem('caresetu.tokens') || '{}');
+      var changed = false;
+      Object.keys(reg).forEach(function (k) {
+        var rec = reg[k];
+        if (!rec) return;
+        if ((rec.clinic && d.clinic && rec.clinic === d.clinic) || (rec.doctor && rec.name && rec.doctor === d.name)) {
+          rec.slot = n; changed = true;
+        }
+      });
+      if (changed) window.localStorage.setItem('caresetu.tokens', JSON.stringify(reg));
+    } catch (e) { /* registry नहीं है तो छोड़ें */ }
+    saveStore();
+    slotStateRefresh();
+    if (el('slotCustom')) el('slotCustom').value = '';
+    renderDocsEditor();
+    renderDates();
+    renderCta();
+    loadSlots(state.selDate);
+    toast('हर मरीज़ का समय: ' + n + ' मिनट');
+  }
+
   function pinStateRefresh() {
     var line = el('pinStateLine');
     if (!line) return;
@@ -2526,6 +2590,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     if (!admin.docId || !doctors().some(function (d) { return d.id === admin.docId; })) admin.docId = state.cfg.activeDoctor;
     closeSheet();
     pinStateRefresh();
+    slotStateRefresh();
     el('viewAdmin').hidden = false;
     document.querySelector('.app').style.display = 'none';
     document.querySelector('.nav').style.display = 'none';
@@ -3093,6 +3158,13 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   function initAdmin() {
     el('pinOk').addEventListener('click', pinSubmit);
     if (el('pinSetBtn')) el('pinSetBtn').addEventListener('click', function () { pinSheetOpen('set'); });
+    Array.prototype.forEach.call(document.querySelectorAll('#slotQuick [data-min]'), function (b) {
+      b.addEventListener('click', function () { slotSetValue(b.getAttribute('data-min')); });
+    });
+    if (el('slotSave')) el('slotSave').addEventListener('click', function () { slotSetValue(el('slotCustom').value); });
+    if (el('slotCustom')) el('slotCustom').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); slotSetValue(el('slotCustom').value); }
+    });
     if (el('linkErrorPin')) el('linkErrorPin').addEventListener('click', function () { pinSheetOpen('set'); });
     if (el('pinModeSwitch')) el('pinModeSwitch').addEventListener('click', function () {
       pinSheetOpen(admin.pinMode === 'set' ? 'enter' : 'set');
@@ -3203,6 +3275,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     state.cfg.bridgeUrl = b;
     var prevDoctor = String(state.cfg.doctor || '').trim();
     var prevClinic = String(state.cfg.clinic || '').trim();
+    var prevWindows = (state.cfg.windows || []).slice();
+    var prevSlot = slotClamp(state.cfg.slotMinutes);
     state.cfg.doctors = [{
       id: 'link-' + (code || tok.slice(0, 8)), code: code, token: tok,
       name: (prevDoctor && prevDoctor.indexOf('शर्मा') === -1) ? prevDoctor : 'डॉक्टर',
@@ -3224,8 +3298,14 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
         var c0 = state.cfg.doctors[0];
         c0.name = rec.doctor || c0.name;
         c0.clinic = rec.clinic || c0.clinic;
+        c0.slotMinutes = slotClamp(rec.slot || prevSlot);
+        if (!c0.windows.length && prevWindows.length) c0.windows = prevWindows.slice();
+        state.cfg.windows = c0.windows.slice();
+        state.cfg.slotMinutes = c0.slotMinutes;
         state.cfg.clinic = c0.clinic; state.cfg.doctor = c0.name;
-        renderLinkBrand(); renderDates(); renderMode(); renderSlots();
+        renderLinkBrand(); renderDates(); renderMode();
+        loadSlots(state.selDate);          /* घंटे और देरी इस फ़ोन की सेटिंग से */
+        renderSlots();
         if (LINK.panel) setTimeout(pinSheetOpen, 500);
         return true;
       }
