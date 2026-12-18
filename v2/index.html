@@ -2285,6 +2285,12 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     renderMode();
     renderSlots();
     if (linkApply()) return;          /* ?d=…&b=… — doctor पहले से तय, कोई setup नहीं */
+    if (PANEL_ASK) {                  /* ?panel=1 — स्टाफ के QR से आए हैं: PIN माँगें */
+      setTimeout(function () {
+        if (state.cfg.pin) pinSheetOpen();
+        else toast('पहले सेटअप में PIN सेट करें');
+      }, 700);
+    }
     if (state.cfg.bridgeUrl) pingBridge();
     else loadSlots(state.selDate);
   }
@@ -3534,6 +3540,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
      और कल के खाली समय की पढ़ाई वापस आए. तब तक न हरा निशान, न "चालू". */
 
   var OPERATOR_WA = '918709277461';
+  var PANEL_ASK = false;        /* ?panel=1 — स्टाफ का QR, PIN माँगें */
   var LIVE = { state: 'draft', reason: '', at: 0, calendar: '', checking: false };
 
   function liveStoreKey() { return KEY + '.live'; }
@@ -3743,6 +3750,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   function prefillFromURL() {
     var q;
     try { q = new URLSearchParams(window.location.search); } catch (e) { return; }
+    if (String(q.get('panel') || '') === '1') PANEL_ASK = true;
     var c = String(q.get('c') || '').trim().slice(0, 60);
     var n = String(q.get('n') || '').trim().slice(0, 60);
     if (!c && !n) return;
