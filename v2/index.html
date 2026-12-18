@@ -3183,6 +3183,14 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     if (!q) return false;
     var code = String(q.get('d') || '').trim().toLowerCase();
     var tok = String(q.get('t') || '').trim().toLowerCase();
+    /* पुराना नाम वाला लिंक (?c=…&n=…) — token से पहले के QR. यह अब काम नहीं करता. */
+    var legacyC = String(q.get('c') || '').trim();
+    var legacyN = String(q.get('n') || '').trim();
+    if (!code && !tok && (legacyC || legacyN)) {
+      LINK.on = true; LINK.panel = false;
+      linkFail('यह QR पुराना है और अब काम नहीं करता. क्लिनिक ने नया QR बनाया है — काउंटर पर रखे नए कार्ड से स्कैन करें, या क्लिनिक से नया लिंक लें. (This QR was replaced. Ask the clinic for a new one.)');
+      return true;
+    }
     if (!code && !tok) return false;
     var b = String(q.get('b') || '').trim();
     var okBridge = /^https:\/\//i.test(b) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(b);
