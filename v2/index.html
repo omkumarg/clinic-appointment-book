@@ -726,6 +726,13 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     <button class="btn-sm" id="adminReload" type="button">फिर से</button>
   </div>
 
+  <div class="setup-block" id="pinBlock" style="margin:12px 0 16px">
+    <h3>panel का PIN</h3>
+    <p class="mini" id="pinStateLine" style="margin-top:0">—</p>
+    <button class="btn-sm primary" id="pinSetBtn" type="button">PIN सेट करें / बदलें</button>
+    <p class="mini">यह PIN इस फ़ोन का casual लॉक है — पास वाले को panel से रोकता है, security नहीं. panel के असली कामों की जाँच Google bridge पर होती है.</p>
+  </div>
+
   <div class="list" id="adminList"></div>
   <p class="footnote" id="adminFoot"></p>
 </section>
@@ -742,6 +749,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     </div>
     <div class="sheet-body">
       <p class="mini" id="pinHint" style="margin-top:0">—</p>
+      <button class="linkbtn" id="pinModeSwitch" type="button" hidden style="display:block;margin:8px 0 14px"></button>
       <div class="field">
         <label for="pinInput" id="pinLabel">PIN</label>
         <input id="pinInput" type="tel" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="4-6 अंक">
@@ -859,6 +867,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     <p class="le-text" id="linkErrorText"></p>
     <p class="le-hint">क्लिनिक से नया QR लें, या थोड़ी देर बाद फिर कोशिश करें.</p>
     <button class="btn-primary" type="button" onclick="location.reload()">फिर कोशिश करें</button>
+    <button class="btn-sm" id="linkErrorPin" type="button" hidden>PIN सेट करें (panel)</button>
   </div>
 </section>
 
@@ -1333,6 +1342,13 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   /* ---------------- bridge (Google Apps Script) ---------------- */
   function bridgePost(body) {
     if (!state.cfg.bridgeUrl) return Promise.reject(new Error('NO_BRIDGE'));
+    /* जहाँ code जाता है वहाँ token भी भेजें — bridge token को प्राथमिकता देता है */
+    try {
+      if (body && body.code && !body.t) {
+        var cd = curDoc();
+        if (cd && cd.token) body.t = String(cd.token);
+      }
+    } catch (e) { /* ignore */ }
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
     return fetch(state.cfg.bridgeUrl, {
@@ -2286,10 +2302,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     renderSlots();
     if (linkApply()) return;          /* ?d=…&b=… — doctor पहले से तय, कोई setup नहीं */
     if (PANEL_ASK) {                  /* ?panel=1 — स्टाफ के QR से आए हैं: PIN माँगें */
-      setTimeout(function () {
-        if (state.cfg.pin) pinSheetOpen();
-        else toast('पहले सेटअप में PIN सेट करें');
-      }, 700);
+      setTimeout(function () { pinSheetOpen(); }, 700);
     }
     if (state.cfg.bridgeUrl) pingBridge();
     else loadSlots(state.selDate);
@@ -2342,21 +2355,39 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   }
 
   /* ---- PIN ---- */
-  function pinSheetOpen() {
-    var set = state.mode === 'live' ? true : !!(state.cfg.pin && state.cfg.pin.length >= 4);
-    admin.pinMode = set ? 'enter' : 'set';
+  function pinSheetOpen(force) {
+    var hasPin = !!(state.cfg.pin && state.cfg.pin.length >= 4);
+    var liveBridge = !!(state.cfg.bridgeUrl && state.mode === 'live');
+    var mode = (force === 'set' || force === 'enter') ? force : ((hasPin || liveBridge) ? 'enter' : 'set');
+    admin.pinMode = mode;
+    var set = mode === 'set';
     el('pinInput').value = '';
     el('pinNote').hidden = true;
     el('pinRecover').hidden = true;
     el('pinResetNote').hidden = true;
     el('pinHint').textContent = set
-      ? (state.mode === 'live'
-        ? 'यह स्क्रीन डॉक्टर के लिए है. PIN bridge पर जाँचा जाता है.'
-        : 'यह स्क्रीन डॉक्टर के लिए है. PIN डालें. यह इस फ़ोन का casual lock है — screen छिपाने के लिए, security नहीं. panel के कामों की असली जाँच bridge पर होती है.')
-      : 'पहली बार: 4-6 अंकों का PIN बनाएँ. यह सिर्फ़ casual लॉक है — असली सुरक्षा नहीं.';
-    el('pinLabel').textContent = set ? 'PIN डालें (Enter PIN)' : 'नया PIN (New PIN)';
-    el('pinOk').textContent = set ? 'आगे बढ़ें (Continue)' : 'PIN सेट करें (Set PIN)';
+      ? (liveBridge
+        ? 'नया PIN यहाँ सिर्फ़ इस फ़ोन के casual लॉक के लिए बनता है — panel के असली कामों की जाँच bridge पर होती है, और नया bridge PIN Apps Script के setup में बनता है.'
+        : 'नया PIN बनाएँ — 4 से 6 अंक. यह इस फ़ोन का casual लॉक है: पास वाले को panel से रोकता है, security नहीं. panel के असली कामों की जाँच Google bridge पर होती है.')
+      : (liveBridge
+        ? 'यह स्क्रीन डॉक्टर के लिए है. PIN bridge पर जाँचा जाता है. यह फ़ोन का casual लॉक भी है — security नहीं.'
+        : 'यह स्क्रीन डॉक्टर के लिए है. PIN डालें. यह इस फ़ोन का casual लॉक है — security नहीं. panel के कामों की असली जाँच Google bridge पर होती है.');
+    el('pinLabel').textContent = set ? 'नया PIN (New PIN)' : 'PIN डालें (Enter PIN)';
+    el('pinOk').textContent = set ? 'PIN सेट करें (Set PIN)' : 'आगे बढ़ें (Continue)';
+    var sw = el('pinModeSwitch');
+    if (sw) {
+      sw.hidden = false;
+      sw.textContent = set ? 'पहले से PIN है? PIN डालकर panel खोलें' : 'नया PIN सेट करें / बदलें';
+    }
+    pinStateRefresh();
     openSheet('pinSheet');
+  }
+  function pinStateRefresh() {
+    var line = el('pinStateLine');
+    if (!line) return;
+    line.textContent = (state.cfg.pin && state.cfg.pin.length >= 4)
+      ? 'PIN अभी सेट है — नीचे से बदल सकते हैं.'
+      : 'PIN अभी सेट नहीं है — नीचे से बनाएँ.';
   }
   function pinSubmit() {
     var v = digitsOf(el('pinInput').value);
@@ -2400,6 +2431,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     }
     state.cfg.pin = v;
     saveStore();
+    pinStateRefresh();
     closeSheet();
     toast(admin.pinMode === 'set' ? 'PIN सेट हो गया' : 'नया PIN सेट हो गया');
     showAdmin();
@@ -2449,6 +2481,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     admin.unlocked = true;
     if (!admin.docId || !doctors().some(function (d) { return d.id === admin.docId; })) admin.docId = state.cfg.activeDoctor;
     closeSheet();
+    pinStateRefresh();
     el('viewAdmin').hidden = false;
     document.querySelector('.app').style.display = 'none';
     document.querySelector('.nav').style.display = 'none';
@@ -3006,6 +3039,11 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
 
   function initAdmin() {
     el('pinOk').addEventListener('click', pinSubmit);
+    if (el('pinSetBtn')) el('pinSetBtn').addEventListener('click', function () { pinSheetOpen('set'); });
+    if (el('linkErrorPin')) el('linkErrorPin').addEventListener('click', function () { pinSheetOpen('set'); });
+    if (el('pinModeSwitch')) el('pinModeSwitch').addEventListener('click', function () {
+      pinSheetOpen(admin.pinMode === 'set' ? 'enter' : 'set');
+    });
     el('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') pinSubmit(); });
     el('pinForgot').addEventListener('click', function () { el('pinRecover').hidden = false; });
     el('pinResetBridge').addEventListener('click', pinResetWithBridge);
@@ -3062,7 +3100,10 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   }
   function baseURL() { return window.location.href.split('#')[0].split('?')[0]; }
   function patientURL(d) {
-    return baseURL() + '?d=' + encodeURIComponent(docCode(d)) + '&b=' + encodeURIComponent(state.cfg.bridgeUrl || '');
+    var b = encodeURIComponent(state.cfg.bridgeUrl || '');
+    var tk = String((d && d.token) || '');
+    if (tk) return baseURL() + '?t=' + encodeURIComponent(tk) + '&b=' + b;   /* कोई नाम, कोई code नहीं */
+    return baseURL() + '?d=' + encodeURIComponent(docCode(d)) + '&b=' + b;   /* पुराने लिंक अब भी चलें */
   }
   function panelURL(d) { return patientURL(d) + '&panel=1'; }
 
@@ -3080,6 +3121,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     if (nav) nav.style.display = 'none';
     el('linkErrorText').textContent = msg || '';
     if (el('settingsBtn')) el('settingsBtn').style.display = 'none';
+    if (el('linkErrorPin')) el('linkErrorPin').hidden = !LINK.panel;
   }
 
   /* per-doctor link: ?d=<code>&b=<bridge url>[&panel=1] — कोई setup स्क्रीन नहीं, कोई doctor picker नहीं */
@@ -3087,18 +3129,19 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     var q = linkParams();
     if (!q) return false;
     var code = String(q.get('d') || '').trim().toLowerCase();
-    if (!code) return false;
+    var tok = String(q.get('t') || '').trim().toLowerCase();
+    if (!code && !tok) return false;
     var b = String(q.get('b') || '').trim();
     var okBridge = /^https:\/\//i.test(b) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(b);
     if (!okBridge) b = '';
-    LINK.on = true; LINK.code = code; LINK.bridge = b; LINK.panel = String(q.get('panel') || '') === '1';
+    LINK.on = true; LINK.code = code; LINK.token = tok; LINK.bridge = b; LINK.panel = String(q.get('panel') || '') === '1';
     renderLive();               /* मरीज़ के लिंक पर क्लिनिक की हालत वाली पट्टी न दिखे */
     LINK.access = String(q.get('t') || '').trim();
     LINK.day = String(q.get('day') || '').trim();
     state.mode = b ? 'live' : 'demo';
     state.cfg.bridgeUrl = b;
     state.cfg.doctors = [{
-      id: 'link-' + code, code: code, name: 'डॉक्टर', clinic: '', calendarId: '',
+      id: 'link-' + (code || tok.slice(0, 8)), code: code, token: tok, name: 'डॉक्टर', clinic: '', calendarId: '',
       windows: [], slotMinutes: 20, pin: ''
     }];
     state.cfg.activeDoctor = state.cfg.doctors[0].id;
@@ -3107,10 +3150,48 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     renderMode();                 /* इस फ़ोन में पहले से पड़ा कॉन्फ़िग तुरंत हटाएँ */
     if (el('settingsBtn')) el('settingsBtn').style.display = 'none';
     if (el('docChips')) el('docChips').hidden = true;
-    if (!b) { linkFail('इस QR में bridge URL नहीं है. क्लिनिक से नया QR लें.'); return true; }
+    if (!b) {
+      /* demo: साइट ने इसी फ़ोन में token की registry लिखी हो तो नाम वहीं से */
+      var reg = null;
+      try { reg = JSON.parse(window.localStorage.getItem('caresetu.tokens') || '{}'); } catch (e) { reg = null; }
+      var rec = reg && tok ? reg[tok] : null;
+      if (rec) {
+        var c0 = state.cfg.doctors[0];
+        c0.name = rec.doctor || c0.name;
+        c0.clinic = rec.clinic || c0.clinic;
+        state.cfg.clinic = c0.clinic; state.cfg.doctor = c0.name;
+        renderLinkBrand(); renderDates(); renderMode(); renderSlots();
+        if (LINK.panel) setTimeout(pinSheetOpen, 500);
+        return true;
+      }
+      if (LINK.panel) {
+        toast('स्टाफ लिंक: PIN डालकर panel खोलें');
+        setTimeout(function () { pinSheetOpen(); }, 400);
+        return true;
+      }
+      linkFail('इस QR में bridge URL नहीं है. क्लिनिक से नया QR लें.');
+      return true;
+    }
     state.loading = true;
     renderSlots();
-    bridgePost({ action: 'doc', code: code }).then(function (d) {
+    var ask = tok ? { action: 'resolve', t: tok } : { action: 'doc', code: code };
+    bridgePost(ask).then(function (d) {
+      if (tok) {
+        /* resolve से सिर्फ़ नाम और घंटे आते हैं — code, calendar id नहीं */
+        var cur0 = state.cfg.doctors[0];
+        cur0.name = (d.doctor && d.doctor.name) || cur0.name;
+        cur0.clinic = d.clinic || cur0.clinic;
+        cur0.slotMinutes = Number(d.doctor && d.doctor.slotMinutes) || 20;
+        cur0.windows = (d.doctor && d.doctor.windows) || [];
+        state.cfg.clinic = cur0.clinic; state.cfg.doctor = cur0.name;
+        state.cfg.slotMinutes = cur0.slotMinutes; state.cfg.windows = cur0.windows;
+        state.cfg.daysAhead = Number(d.daysAhead) || 7;
+        renderLinkBrand(); renderDates(); renderMode(); renderSlots();
+        loadSlots(state.selDate);
+        if (LINK.panel) setTimeout(pinSheetOpen, 500);
+        if (LINK.access) statusBegin(LINK.access, code, LINK.day);
+        return;
+      }
       var doc = (d && d.doctor) || {};
       var cur = state.cfg.doctors[0];
       cur.name = doc.name || cur.name;
@@ -3131,7 +3212,14 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       if (LINK.access) statusBegin(LINK.access, code, LINK.day);
     }).catch(function (err) {
       state.loading = false;
-      linkFail('यह लिंक अभी नहीं खुल पाया (' + errText(err) + '). क्लिनिक से संपर्क करें.');
+      var msg = String((err && err.message) || err || '');
+      if (msg === 'TOKEN_REPLACED') {
+        linkFail('यह लिंक बदल दिया गया है. क्लिनिक ने नया QR बनाया है — काउंटर पर रखे नए कार्ड से स्कैन करें, या क्लिनिक से नया लिंक लें.');
+      } else if (msg === 'NO_DOCTOR') {
+        linkFail('यह लिंक अब काम नहीं करता. क्लिनिक से नया QR लें.');
+      } else {
+        linkFail('यह लिंक अभी नहीं खुल पाया (' + errText(err) + '). क्लिनिक से संपर्क करें.');
+      }
     });
     return true;
   }
@@ -3222,6 +3310,27 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
 
       card.appendChild(block('मरीज़ का QR', 'काउंटर पर लगाने के लिए', patientURL(d), 'is-patient', 168));
       card.appendChild(block('स्टाफ का QR', 'सिर्फ़ क्लिनिक स्टाफ — मरीज़ों को न दें', panelURL(d), 'is-staff', 132));
+
+      var rot = text('button', 'btn-sm btn-danger', 'नया QR बनाएँ (पुराना बंद)');
+      rot.type = 'button';
+      rot.addEventListener('click', function () {
+        var msg = 'नया QR बनेगा और पुराना लिंक बंद हो जाएगा.\n\n' +
+          'इस डॉक्टर के जितने QR कार्ड, टेंट स्टैंड और पोस्टर छप चुके हैं, वे सब काम करना बंद कर देंगे — ' +
+          'उन्हें फिर से छापना पड़ेगा. पुराना लिंक खोलने पर लिखा आएगा कि यह लिंक बदल दिया गया है.\n\nआगे बढ़ें?';
+        if (!window.confirm(msg)) return;
+        var pin = window.prompt('panel का PIN डालें:');
+        if (!pin) return;
+        bridgePost({ action: 'rotate', code: docCode(d), t: d.token || '', pin: pin })
+          .then(function (r) {
+            if (!r || !r.token) throw new Error('NO_TOKEN');
+            d.token = r.token;
+            saveStore();
+            renderLinks();
+            toast('नया QR बन गया — पुराना बंद');
+          })
+          .catch(function (e) { toast('नया QR नहीं बना: ' + errText(e)); });
+      });
+      card.appendChild(rot);
 
       var pr = text('button', 'btn-primary btn-print', 'प्रिंट कार्ड खोलें (Print cards)');
       pr.type = 'button';
@@ -3369,7 +3478,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
         STATUS.busy = false;
         var m = String((err && err.message) || '');
         STATUS.err = (m === 'NOT_FOUND')
-          ? 'यह लिंक पुराना लगता है. क्लिनिक से नया लिंक लें.'
+          ? 'इस लिंक पर अभी कोई appointment नहीं है. पहले slot चुनकर booking करें — बुक होते ही यहीं नंबर दिखेगा.'
           : 'इंटरनेट नहीं मिल रहा — फिर कोशिश हो रही है.';
         renderStatus();
       })
