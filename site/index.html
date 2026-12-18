@@ -24,7 +24,7 @@ window.SITE = {
   brand: 'CareSetu',
   whatsapp: '918709277461',
   email: 'omkumarg571@gmail.com',
-  appUrl: 'https://omkumarg.github.io/clinic-appointment-book/v2/',
+  appUrl: (function(){ try { return new URL('v2/', location.href).href.replace(/\/$/, '/'); } catch(e){ return 'v2/'; } })(),
   printUrl: 'print.html'
 };
 </script>

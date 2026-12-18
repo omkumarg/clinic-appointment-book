@@ -412,7 +412,22 @@
   var MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 18.4C4.4 11.4 7.5 6.3 12 6.3s7.6 5.1 7.6 12.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M2.4 18.4h19.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
   var lockup = '<div class="lock">' + MARK + '<span class="wm">CareSetu</span></div>';
 
-  var qr = target ? window.QR.svg(target, 600) : '<div style="font-size:9pt;color:#9a2c1c">QR के लिए लिंक नहीं मिला</div>';
+  if (!target) {
+    /* कोई सीधे इस पेज पर आ गया — कार्ड नहीं, साफ़ रास्ता दिखाएँ */
+    document.body.classList.remove('printcard');
+    var st0 = document.getElementById('stage');
+    if (st0) st0.innerHTML = '<div style="max-width:520px;margin:60px auto;padding:26px;border:1px solid rgba(18,58,43,.16);border-radius:14px;background:#fff;font-family:\'Mukta\',system-ui,sans-serif;color:#123a2c">' +
+      '<h1 style="font-family:Fraunces,Georgia,serif;font-weight:400;font-size:24px;margin:0 0 8px">यह पेज अकेले नहीं खुलता</h1>' +
+      '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#123a2c;opacity:.85">कार्ड प्रिंट करने के लिए इसे ऐप के panel से खोलें — वहाँ "प्रिंट कार्ड खोलें" दबाएँ, तब आपका QR और नाम इस पेज पर आ जाएँगे.</p>' +
+      '<a href="v2/" style="display:inline-block;background:#123a2c;color:#faf7f1;text-decoration:none;padding:12px 18px;border-radius:10px;font-size:15px;font-weight:600">ऐप खोलें</a>' +
+      '<p style="margin:14px 0 0;font-size:13px;opacity:.6">CareSetu · कार्ड पर QR आपके क्लिनिक का होता है</p></div>';
+    var bar0 = document.getElementById('barTitle');
+    if (bar0) bar0.textContent = 'कार्ड प्रिंट';
+    var sub0 = document.getElementById('barSub');
+    if (sub0) sub0.textContent = 'ऐप के panel से खोलें';
+    return;
+  }
+  var qr = window.QR.svg(target, 600);
   var stage = document.getElementById('stage');
 
   function esc(s) {
