@@ -867,7 +867,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     <p class="le-text" id="linkErrorText"></p>
     <p class="le-hint">क्लिनिक से नया QR लें, या थोड़ी देर बाद फिर कोशिश करें.</p>
     <button class="btn-primary" type="button" onclick="location.reload()">फिर कोशिश करें</button>
-    <button class="btn-sm" id="linkErrorPin" type="button" hidden>PIN सेट करें (panel)</button>
+    <button class="btn-sm" id="linkErrorPin" type="button" style="display:none">PIN सेट करें (panel)</button>
   </div>
 </section>
 
@@ -3121,7 +3121,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     if (nav) nav.style.display = 'none';
     el('linkErrorText').textContent = msg || '';
     if (el('settingsBtn')) el('settingsBtn').style.display = 'none';
-    if (el('linkErrorPin')) el('linkErrorPin').hidden = !LINK.panel;
+    if (el('linkErrorPin')) el('linkErrorPin').style.display = LINK.panel ? '' : 'none';
   }
 
   /* per-doctor link: ?d=<code>&b=<bridge url>[&panel=1] — कोई setup स्क्रीन नहीं, कोई doctor picker नहीं */
