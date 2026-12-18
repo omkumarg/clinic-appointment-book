@@ -157,6 +157,13 @@ window.SITE = {
   .result h3{font-size:19px;font-weight:600;font-family:var(--sans);margin:0 0 4px}
   .result .who{font-size:14px;color:var(--forest);opacity:.65;margin:0 0 18px}
   .res-top{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+  .qr-pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .qr-block{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
+  .qr-block.staff{background:#f7f4ec}
+  .qr-title{margin:0 0 4px;font-size:14px;font-weight:700;font-family:var(--sans)}
+  .qr-sub{margin:0 0 10px;font-size:12px;line-height:1.45;color:var(--forest);opacity:.66}
+  .qr-sub.warn{color:#8a4b12;opacity:1;font-weight:600}
+  .print-acts{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
   .qrbox{flex:0 0 auto;width:168px;height:168px;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff}
   .qrbox svg{width:100%;height:100%;display:block}
   .res-info{flex:1 1 240px;min-width:220px}
@@ -205,6 +212,7 @@ window.SITE = {
     .join-grid{grid-template-columns:1fr;gap:28px}
     .join{padding:44px 0 0;margin-top:48px}
     .qrbox{width:148px;height:148px}
+    .qr-pair{grid-template-columns:1fr}
     .foot .wrap{height:auto;padding:16px 0;font-size:12px}
   }
 </style>
@@ -421,21 +429,36 @@ window.SITE = {
         </form>
 
         <div class="result" id="joinResult" aria-live="polite">
-          <p class="state-chip"><span class="chip-dot" aria-hidden="true"></span><b>Draft</b> — लिंक बन गया, अभी चालू नहीं</p>
-          <h3>आपका लिंक तैयार है</h3>
+          <p class="state-chip"><span class="chip-dot" aria-hidden="true"></span><b>Draft</b> — दोनों QR बने, अभी चालू नहीं</p>
+          <h3>आपके दो QR तैयार हैं</h3>
           <p class="who" id="resWho"></p>
-          <div class="res-top">
-            <div class="qrbox" id="resQR"></div>
-            <div class="res-info">
-              <p class="linktext" id="resLink"></p>
+          <div class="qr-pair">
+            <div class="qr-block">
+              <p class="qr-title">मरीज़ का QR</p>
+              <p class="qr-sub">काउंटर पर रखें — मरीज़ इसे स्कैन करके अपना समय चुनता है.</p>
+              <div class="qrbox" id="resQR"></div>
               <div class="res-acts">
                 <button class="btn-line" type="button" id="resCopy">लिंक कॉपी करें</button>
                 <button class="btn-line" type="button" id="resPng">QR PNG</button>
-                <button class="btn-line" type="button" id="resStand">टेंट कार्ड</button>
-                <button class="btn-line" type="button" id="resCard">कार्ड शीट</button>
-                <button class="btn-line" type="button" id="resRecord">पूरा record (1 फ़ाइल)</button>
               </div>
+              <p class="linktext" id="resLink"></p>
             </div>
+            <div class="qr-block staff">
+              <p class="qr-title">स्टाफ का QR</p>
+              <p class="qr-sub warn">सिर्फ़ क्लिनिक स्टाफ के लिए — मरीज़ों को न दें. यह खोलने पर PIN माँगता है.</p>
+              <div class="qrbox" id="resQRStaff"></div>
+              <div class="res-acts">
+                <button class="btn-line" type="button" id="resCopyStaff">लिंक कॉपी करें</button>
+                <button class="btn-line" type="button" id="resPngStaff">QR PNG</button>
+                <button class="btn-line" type="button" id="resStaffCard">स्टाफ कार्ड</button>
+              </div>
+              <p class="linktext" id="resLinkStaff"></p>
+            </div>
+          </div>
+          <div class="res-acts print-acts">
+            <button class="btn-line" type="button" id="resStand">टेंट कार्ड (मरीज़)</button>
+            <button class="btn-line" type="button" id="resCard">कार्ड शीट (मरीज़)</button>
+            <button class="btn-line" type="button" id="resRecord">पूरा record (1 फ़ाइल)</button>
           </div>
           <p class="res-note">
             <b>क्या बना:</b> आपका अपना लिंक और उसका QR.<br>
@@ -797,7 +820,9 @@ window.SITE = {
   var form = document.getElementById('joinForm');
   var result = document.getElementById('joinResult');
   var resQR = document.getElementById('resQR');
+  var resQRStaff = document.getElementById('resQRStaff');
   var resLink = document.getElementById('resLink');
+  var resLinkStaff = document.getElementById('resLinkStaff');
   var resWho = document.getElementById('resWho');
   var last = null;
 
@@ -858,7 +883,8 @@ window.SITE = {
     if (bad) { var first = form.querySelector('.field.bad input'); if (first) first.focus(); return; }
 
     var link = buildLink(clinic, doctor);
-    last = { clinic: clinic, doctor: doctor, phone: d, email: email, link: link };
+    var staffLink = link + '&panel=1';
+    last = { clinic: clinic, doctor: doctor, phone: d, email: email, link: link, staffLink: staffLink };
 
     /* WhatsApp to Om — synchronously, so the browser allows the tab */
     var msg = 'CareSetu: नया क्लिनिक जोड़ना है.\n' +
@@ -872,15 +898,15 @@ window.SITE = {
     }
 
     resQR.innerHTML = window.QR.svg(link, 168);
+    resQRStaff.innerHTML = window.QR.svg(staffLink, 168);
     resLink.textContent = link;
+    resLinkStaff.textContent = staffLink;
     resWho.textContent = clinic + ' · ' + doctor;
     result.classList.add('on');
     result.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
-  document.getElementById('resCopy').addEventListener('click', function () {
-    if (!last) return;
-    var s = last.link;
+  function copyLink(s) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(s).then(function () { toast('लिंक कॉपी हो गया'); }, function () { toast('कॉपी नहीं हो पाया'); });
     } else {
@@ -889,13 +915,20 @@ window.SITE = {
       try { document.execCommand('copy'); toast('लिंक कॉपी हो गया'); } catch (err) { toast('कॉपी नहीं हो पाया'); }
       t.remove();
     }
+  }
+  document.getElementById('resCopy').addEventListener('click', function () {
+    if (last) copyLink(last.link);
+  });
+  document.getElementById('resCopyStaff').addEventListener('click', function () {
+    if (last) copyLink(last.staffLink);
   });
   document.getElementById('resRecord').addEventListener('click', function () {
     if (!last) return;
     var now = new Date();
     var stamp = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2) +
       ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
-    var qr = window.QR.svg(last.link, 320);
+    var qr = window.QR.svg(last.link, 300);
+    var qrStaff = window.QR.svg(last.staffLink, 300);
     var html = '<!doctype html><meta charset="utf-8"><title>CareSetu record — ' + last.clinic + '</title>' +
       '<body style="font-family:system-ui,sans-serif;max-width:640px;margin:36px auto;padding:0 20px;color:#123a2c">' +
       '<h1 style="font-size:22px;margin:0 0 4px">CareSetu — registration record</h1>' +
@@ -905,9 +938,13 @@ window.SITE = {
       '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">डॉक्टर</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.doctor + '</td></tr>' +
       '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">फ़ोन</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.phone + '</td></tr>' +
       (last.email ? '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">ईमेल</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.email + '</td></tr>' : '') +
-      '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">लिंक</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;word-break:break-all;font-size:12px">' + last.link + '</td></tr>' +
+      '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">मरीज़ का लिंक</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;word-break:break-all;font-size:12px">' + last.link + '</td></tr>' +
+      '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">स्टाफ का लिंक</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;word-break:break-all;font-size:12px">' + last.staffLink + '</td></tr>' +
       '</table>' +
-      '<div style="margin:22px 0 10px">' + qr + '</div>' +
+      '<div style="display:flex;gap:22px;margin:22px 0 10px">' +
+        '<div><p style="margin:0 0 6px;font-size:13px;font-weight:700">मरीज़ का QR</p>' + qr + '</div>' +
+        '<div><p style="margin:0 0 6px;font-size:13px;font-weight:700">स्टाफ का QR — मरीज़ों को न दें</p>' + qrStaff + '</div>' +
+      '</div>' +
       '<p style="font-size:12.5px;color:#5b665f;line-height:1.6">अगला कदम: यही लिंक खोलें → अपना Google account जोड़ें → “जाँच करें”. ' +
       'चारों जाँच (calendar पढ़ाई, टेस्ट appointment बनाकर मिटाना, टेस्ट मेल, queue का जवाब) पास होने पर ही यह लिंक “चालू है” कहेगा.</p>' +
       '</body>';
@@ -923,19 +960,25 @@ window.SITE = {
   document.getElementById('resPng').addEventListener('click', function () {
     if (!last) return;
     download('caresetu-qr.png', qrPNGDataURL(last.link, 1024));
-    toast('QR डाउनलोड हो गया');
+    toast('मरीज़ का QR डाउनलोड हो गया');
+  });
+  document.getElementById('resPngStaff').addEventListener('click', function () {
+    if (!last) return;
+    download('caresetu-qr-panel.png', qrPNGDataURL(last.staffLink, 1024));
+    toast('स्टाफ का QR डाउनलोड हो गया');
   });
   function openPrint(kind) {
     if (!last) return;
     var u = (S.printUrl || 'print.html') + '?k=' + encodeURIComponent(kind) +
       '&c=' + encodeURIComponent(last.clinic) +
       '&n=' + encodeURIComponent(last.doctor) +
-      '&qr=' + encodeURIComponent(last.link) +
+      '&qr=' + encodeURIComponent(kind === 'staff' ? last.staffLink : last.link) +
       (kind === 'staff' ? '&staff=1' : '');
     window.open(u, '_blank', 'noopener');
   }
   document.getElementById('resStand').addEventListener('click', function () { openPrint('stand'); });
   document.getElementById('resCard').addEventListener('click', function () { openPrint('card'); });
+  document.getElementById('resStaffCard').addEventListener('click', function () { openPrint('staff'); });
 
   /* strip the error state as soon as the person types */
   Array.prototype.forEach.call(form.querySelectorAll('input'), function (i) {
