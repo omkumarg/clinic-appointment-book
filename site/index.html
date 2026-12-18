@@ -110,6 +110,18 @@ window.SITE = {
   .st-live h3{color:var(--teal)}
   .live-dot{width:8px;height:8px;border-radius:50%;background:var(--teal);display:inline-block}
   .st-note{margin:22px 0 0;font-size:13.5px;line-height:1.6;color:var(--forest);opacity:.62;border-left:2px solid var(--line);padding-left:14px}
+
+  .priv{display:grid;grid-template-columns:1fr 1fr;gap:26px 34px;border-top:1px solid var(--line);padding-top:26px}
+  .priv-block h3{font-size:17px;font-weight:600;font-family:var(--sans);margin:0 0 10px}
+  .plist{margin:0;padding-left:18px}
+  .plist li{font-size:14.5px;line-height:1.62;color:var(--forest);opacity:.82;margin-bottom:9px}
+  .plist b{opacity:1}
+  .del{margin-top:34px;border:1px solid var(--line);border-radius:16px;background:#fff;padding:24px}
+  .del h3{font-size:17px;font-weight:600;font-family:var(--sans);margin:0 0 12px}
+  .dlist{margin:0;padding-left:20px;counter-reset:none}
+  .dlist li{font-size:14.5px;line-height:1.6;color:var(--forest);opacity:.82;margin-bottom:10px}
+  .dlist b{opacity:1}
+  .del-note{margin:14px 0 0;font-size:13px;line-height:1.55;color:var(--forest);opacity:.6;border-left:2px solid var(--line);padding-left:12px}
   /* print */
   .print-grid{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:stretch}
   .pcard{border:1px solid var(--line);border-radius:16px;background:#fff;padding:24px;display:flex;flex-direction:column}
@@ -138,6 +150,12 @@ window.SITE = {
   .form h3{font-size:18px;font-weight:600;font-family:var(--sans);margin:0 0 4px}
   .form .hint{margin:0 0 18px;font-size:13.5px;color:var(--forest);opacity:.6}
   .field{margin:0 0 14px}
+  .grp{font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin:18px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+  .grp:first-of-type{margin-top:6px;padding-top:0;border-top:0}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .field select{width:100%;font-family:var(--sans);font-size:16px;padding:12px 13px;border:1px solid rgba(18,58,43,.24);border-radius:9px;background:#fdfcf9;color:var(--forest);appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--forest) 50%),linear-gradient(135deg,var(--forest) 50%,transparent 50%);background-position:calc(100% - 18px) 20px,calc(100% - 13px) 20px;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  .field select:focus{outline:2px solid rgba(15,111,96,.35);outline-offset:1px;border-color:var(--teal)}
+  .opt{font-weight:400;opacity:.6}
   .field label{display:block;font-size:13.5px;font-weight:600;margin-bottom:6px}
   .field input{width:100%;font-family:var(--sans);font-size:16px;padding:12px 13px;border:1px solid rgba(18,58,43,.24);border-radius:9px;background:#fdfcf9;color:var(--forest)}
   .field input:focus{outline:2px solid rgba(15,111,96,.35);outline-offset:1px;border-color:var(--teal)}
@@ -213,6 +231,10 @@ window.SITE = {
     .join{padding:44px 0 0;margin-top:48px}
     .qrbox{width:148px;height:148px}
     .qr-pair{grid-template-columns:1fr}
+    .row2{grid-template-columns:1fr;gap:0}
+    .priv{grid-template-columns:1fr;gap:20px}
+    .del{padding:18px}
+
     .foot .wrap{height:auto;padding:16px 0;font-size:12px}
   }
 </style>
@@ -233,6 +255,7 @@ window.SITE = {
       <a href="#doctors">डॉक्टर के लिए</a>
       <a href="#print">प्रिंट</a>
       <a href="#app">ऐप</a>
+      <a href="#privacy">गोपनीयता</a>
       <a class="nav-cta" href="#join">अपना CareSetu जोड़ें</a>
     </nav>
   </div>
@@ -284,7 +307,7 @@ window.SITE = {
       <div class="step">
         <p class="step-n">03</p>
         <h3>दिन, टोकन के क्रम में</h3>
-        <p>डॉक्टर के पैनल में सूची उस दिन के समय से लगती है. “अगला मरीज़ बुलाएँ” दबाने पर मरीज़ की स्क्रीन तुरंत बदल जाती है.</p>
+        <p>डॉक्टर के पैनल में सूची उस दिन के समय से लगती है. “अगला मरीज़ बुलाएँ” दबाने पर मरीज़ की स्क्रीन हर 20 सेकंड में खुद जाँचती है — यानी बदलाव दिखने में 20 सेकंड तक लग सकते हैं, तुरंत नहीं.</p>
       </div>
     </div>
   </section>
@@ -294,7 +317,7 @@ window.SITE = {
     <div class="sec-head">
       <p class="kicker">लिंक बनना ≠ चालू होना</p>
       <h2>QR बनते ही क्लिनिक चालू नहीं हो जाता</h2>
-      <p class="sec-sub">हर लिंक तीन हालत से गुज़रता है. “चालू है” तभी लिखा जाता है जब चारों जाँच पास हों — उससे पहले कहीं हरा निशान नहीं दिखता.</p>
+      <p class="sec-sub">पहले एक बात साफ़ कर लें: <b>यह वेबसाइट खुद live है</b> — GitHub पर होस्ट है और अभी चल रही है. नीचे जो तीन हालत हैं वे <b>क्लिनिक के booking सिस्टम</b> की हैं, वेबसाइट की नहीं. “चालू है” क्लिनिक के लिए तभी लिखा जाता है जब चारों जाँच पास हों — उससे पहले कहीं हरा निशान नहीं दिखता.</p>
     </div>
     <div class="states">
       <div class="st">
@@ -382,6 +405,67 @@ window.SITE = {
     </div>
   </section>
 
+
+  <section class="section" id="privacy">
+    <div class="sec-head">
+      <p class="kicker">गोपनीयता और सुरक्षा</p>
+      <h2>जो सच है — दोनों तरफ़ से</h2>
+      <p class="sec-sub">नीचे हर बात या तो जाँची हुई है या साफ़ लिखा है कि जाँची नहीं गई. कोई “100% सुरक्षित” वाली बात नहीं है, क्योंकि वह सच नहीं होती.</p>
+    </div>
+
+    <div class="priv">
+      <div class="priv-block">
+        <h3>दो अलग ताले, दो अलग काम</h3>
+        <ul class="plist">
+          <li><b>इस फ़ोन का PIN</b> — सिर्फ़ स्क्रीन छिपाने के लिए. यह casual lock है, security नहीं: जो फ़ोन उठा ले और पेज का कोड बदल दे, उसे यह नहीं रोकता.</li>
+          <li><b>bridge का PIN</b> — panel के असली काम (सूची देखना, रद्द करना, समय बदलना, queue चलाना) bridge पर जाँचे जाते हैं. PIN ग़लत हो तो वे काम नहीं होते. पेज का कोड बदलने से यह नहीं टलता, क्योंकि जाँच Google की तरफ़ होती है.</li>
+        </ul>
+      </div>
+
+      <div class="priv-block">
+        <h3>लिंक रखने का मतलब</h3>
+        <ul class="plist">
+          <li><b>क्लिनिक का booking लिंक</b> — जिसके पास लिंक है, वह उस क्लिनिक का booking पेज खोल सकता है. इस पर कोई पासवर्ड नहीं है. इसे अर्ध-सार्वजनिक मानें: काउंटर पर छापकर रखें, पर सोशल मीडिया या किसी सार्वजनिक जगह न डालें.</li>
+          <li><b>मरीज़ का status लिंक</b> — जिसके पास वह लिंक है, उसे उस मरीज़ का नंबर और हालत दिखती है. वह लिंक सिर्फ़ उसी मरीज़ तक भेजें.</li>
+          <li><b>स्टाफ का लिंक</b> (panel=1) — सिर्फ़ क्लिनिक के स्टाफ के लिए. मरीज़ों को न दें.</li>
+          <li><b>अभी की कमी, साफ़ शब्दों में</b> — ये लिंक क्लिनिक और डॉक्टर का नाम URL में रखते हैं. जिसके पास लिंक है वह नाम देख सकता है.</li>
+        </ul>
+      </div>
+
+      <div class="priv-block">
+        <h3>Google का access</h3>
+        <ul class="plist">
+          <li>यह <b>क्लिनिक का अपना Google account</b> है. bridge script उसी account के नीचे चलता है, इसलिए calendar में event बनाने और मेल भेजने की ताक़त उसी account की है — हमारी नहीं.</li>
+          <li>access कभी भी हटाया जा सकता है: <b>myaccount.google.com/permissions</b> → bridge → Remove access. उसके बाद script कुछ नहीं कर पाएगा.</li>
+        </ul>
+      </div>
+
+      <div class="priv-block">
+        <h3>हमारे पास क्या नहीं है</h3>
+        <ul class="plist">
+          <li>हमारा कोई सर्वर नहीं, कोई डेटाबेस नहीं.</li>
+          <li>मरीज़ का कोई डेटा हमारे पास नहीं आता — booking सीधे क्लिनिक के Google account में जाती है.</li>
+          <li>कोई analytics नहीं, कोई tracking नहीं. फ़ॉन्ट और तस्वीरें इसी पेज में हैं, किसी बाहरी सर्वर से नहीं आतीं.</li>
+          <li>इसका दूसरा पहलू भी सच है: हम आपके account में कुछ देख नहीं सकते, और मरीज़ों के डेटा पर हमारी कोई निगरानी नहीं है.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="del">
+      <h3>डेटा मिटाने की पूरी सूची — इसी क्रम में</h3>
+      <ol class="dlist">
+        <li><b>Access हटाएँ:</b> myaccount.google.com/permissions → bridge → Remove access. इसके बाद script कुछ नहीं पढ़ या लिख पाएगा.</li>
+        <li><b>Calendar के events मिटाएँ:</b> Google Calendar में “Appointment — …” और “CareSetu जाँच …” शीर्षक वाले events. इन्हें मिटाने से मरीज़ों के मेल में गए लिंक बेकार हो जाते हैं (वे लिंक मरीज़ के पास रहते हैं).</li>
+        <li><b>Script Properties मिटाएँ:</b> Apps Script → Project Settings → Script properties. यहाँ ROSTER (डॉक्टर, PIN, calendar ids, admin key), BOOK_* और Q_* पड़ी होती हैं.</li>
+        <li><b>Sheet:</b> यह bridge कोई Sheet नहीं लिखता — सारा state Script Properties में है, इसलिए मिटाने के लिए अलग Sheet नहीं है. अगर आपने खुद कोई Sheet जोड़ी है, उसे Drive से मिटाएँ.</li>
+        <li><b>मेल:</b> क्लिनिक के Sent से और मरीज़ों के inbox से confirmation मेल मिटाना आपको हाथ से करना होगा — script भेजे हुए मेल वापस नहीं ले सकता.</li>
+        <li><b>Deployment और project:</b> Apps Script → Deploy → Manage deployments → हटाएँ, फिर File → Delete project.</li>
+        <li><b>काग़ज़ और फ़ाइलें:</b> छपे कार्ड, टेंट स्टैंड और डाउनलोड की गई record फ़ाइलें नष्ट करें. इनमें लिंक और QR छपे होते हैं.</li>
+        <li><b>इस फ़ोन का डेटा:</b> ब्राउज़र की site data साफ़ करें (Settings → Site settings → इस साइट का data clear). इससे इस फ़ोन पर रखा सेटअप और PIN हट जाता है.</li>
+      </ol>
+      <p class="del-note">यह सूची हमने कोड के हिसाब से लिखी है. असली Google account पर इसे चलाकर जाँचा नहीं गया — जब Om अपना bridge deploy करें, तब यही सूची साथ में जाँच लेनी चाहिए.</p>
+    </div>
+  </section>
   <section class="join" id="join">
     <div class="join-grid">
       <div>
@@ -403,26 +487,59 @@ window.SITE = {
       <div>
         <form class="form" id="joinForm" novalidate>
           <h3>अपना लिंक बनाएँ</h3>
-          <p class="hint">सिर्फ़ नाम और फ़ोन ज़रूरी है.</p>
+          <p class="hint">पाँच चीज़ें ज़रूरी हैं — एक मिनट लगेगा.</p>
+
+          <p class="grp">क्लिनिक</p>
           <div class="field" data-f="clinic">
             <label for="jClinic">क्लिनिक का नाम</label>
             <input id="jClinic" name="clinic" type="text" autocomplete="organization" placeholder="जैसे: वर्मा क्लिनिक" maxlength="60">
-            <span class="err">क्लिनिक का नाम लिखें.</span>
+            <span class="err">क्लिनिक का नाम कम से कम 2 अक्षर का लिखें.</span>
           </div>
+          <div class="field" data-f="spec">
+            <label for="jSpec">विशेषज्ञता</label>
+            <select id="jSpec" name="spec">
+              <option value="">चुनें…</option>
+              <option>सामान्य चिकित्सा (General physician)</option>
+              <option>दंत (Dental)</option>
+              <option>स्त्री रोग (Gynaecology)</option>
+              <option>बाल रोग (Paediatrics)</option>
+              <option>त्वचा (Dermatology)</option>
+              <option>नेत्र (Ophthalmology)</option>
+              <option>हड्डी (Orthopaedics)</option>
+              <option>ENT (कान, नाक, गला)</option>
+              <option>आयुर्वेद / होम्योपैथी</option>
+              <option>अन्य (Other)</option>
+            </select>
+            <span class="err">विशेषज्ञता चुनें.</span>
+          </div>
+          <div class="row2">
+            <div class="field" data-f="city">
+              <label for="jCity">शहर</label>
+              <input id="jCity" name="city" type="text" autocomplete="address-level2" placeholder="जैसे: पटना" maxlength="40">
+              <span class="err">शहर कम से कम 2 अक्षर का लिखें.</span>
+            </div>
+            <div class="field" data-f="addr">
+              <label for="jAddr">पता <span class="opt">(न हो तो छोड़ दें)</span></label>
+              <input id="jAddr" name="addr" type="text" autocomplete="street-address" placeholder="मोहल्ला, लैंडमार्क" maxlength="120">
+              <span class="err">पता 5 अक्षर से छोटा है — पूरा लिखें या ख़ाली छोड़ें.</span>
+            </div>
+          </div>
+
+          <p class="grp">डॉक्टर और संपर्क</p>
           <div class="field" data-f="doctor">
             <label for="jDoctor">डॉक्टर का नाम</label>
             <input id="jDoctor" name="doctor" type="text" autocomplete="name" placeholder="जैसे: डॉ. वर्मा" maxlength="60">
-            <span class="err">डॉक्टर का नाम लिखें.</span>
+            <span class="err">डॉक्टर का नाम कम से कम 2 अक्षर का लिखें.</span>
           </div>
           <div class="field" data-f="phone">
             <label for="jPhone">फ़ोन नंबर</label>
             <input id="jPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10 अंकों का नंबर" maxlength="14">
-            <span class="err">10 अंकों का नंबर डालें (या +91 के साथ).</span>
+            <span class="err">10 अंकों का नंबर डालें (6-9 से शुरू, या +91 के साथ).</span>
           </div>
           <div class="field" data-f="email">
-            <label for="jEmail">ईमेल <span style="font-weight:400;opacity:.6">(न हो तो छोड़ दें)</span></label>
-            <input id="jEmail" name="email" type="email" autocomplete="email" placeholder="clinic@example.com" maxlength="80">
-            <span class="err">ईमेल ठीक नहीं लग रहा.</span>
+            <label for="jEmail">ईमेल <span class="opt">(न हो तो छोड़ दें)</span></label>
+            <input id="jEmail" name="email" type="email" autocomplete="email" inputmode="email" placeholder="clinic@example.com" maxlength="80">
+            <span class="err">ईमेल में @ और डॉट के बाद कुछ लिखा होना चाहिए.</span>
           </div>
           <button class="btn-primary" type="submit">लिंक और QR बनाएँ</button>
           <p class="fine">इससे अकाउंट नहीं बनता और कोई सर्वर नहीं है — लिंक आपके ही फ़ोन में बनता है. जानकारी Om तक पहुँचाने के लिए WhatsApp खुलेगा, पर <b>संदेश आपको खुद भेजना होगा</b>: ऐप आपकी तरफ़ से नहीं भेज सकता.</p>
@@ -869,26 +986,44 @@ window.SITE = {
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var clinic = val('jClinic'), doctor = val('jDoctor'), phone = val('jPhone'), email = val('jEmail');
+    var spec = val('jSpec'), city = val('jCity'), addr = val('jAddr');
     var d = digits(phone);
     /* +91 / 0 हटाकर 10 अंक, और पहला अंक 6-9 */
     if (d.length === 12 && d.slice(0, 2) === '91') d = d.slice(2);
     if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
     var phoneOk = d.length === 10 && /^[6-9]/.test(d);
-    var bad = false;
-    setBad('clinic', !clinic); if (!clinic) bad = true;
-    setBad('doctor', !doctor); if (!doctor) bad = true;
-    setBad('phone', !phoneOk); if (!phoneOk) bad = true;
     var emailOk = !email || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
-    setBad('email', !emailOk); if (!emailOk) bad = true;
-    if (bad) { var first = form.querySelector('.field.bad input'); if (first) first.focus(); return; }
+    var checks = {
+      clinic: clinic.length >= 2,
+      spec: !!spec,
+      city: city.length >= 2,
+      addr: !addr || addr.length >= 5,
+      doctor: doctor.length >= 2,
+      phone: phoneOk,
+      email: emailOk
+    };
+    var bad = false;
+    Object.keys(checks).forEach(function (k) {
+      setBad(k, !checks[k]);
+      if (!checks[k]) bad = true;
+    });
+    if (bad) {
+      var first = form.querySelector('.field.bad input, .field.bad select');
+      if (first) { first.focus(); if (first.scrollIntoView) first.scrollIntoView({ block: 'center' }); }
+      return;
+    }
 
     var link = buildLink(clinic, doctor);
     var staffLink = link + '&panel=1';
-    last = { clinic: clinic, doctor: doctor, phone: d, email: email, link: link, staffLink: staffLink };
+    last = { clinic: clinic, doctor: doctor, phone: d, email: email, spec: spec, city: city, addr: addr,
+             link: link, staffLink: staffLink };
 
     /* WhatsApp to Om — synchronously, so the browser allows the tab */
     var msg = 'CareSetu: नया क्लिनिक जोड़ना है.\n' +
       'क्लिनिक: ' + clinic + '\n' +
+      'विशेषज्ञता: ' + spec + '\n' +
+      'शहर: ' + city + '\n' +
+      (addr ? 'पता: ' + addr + '\n' : '') +
       'डॉक्टर: ' + doctor + '\n' +
       'फ़ोन: ' + d + '\n' +
       (email ? 'ईमेल: ' + email + '\n' : '') +
@@ -935,6 +1070,9 @@ window.SITE = {
       '<p style="color:#5b665f;margin:0 0 22px;font-size:13px">बना: ' + stamp + ' · हालत: <b>Draft</b> (चालू नहीं)</p>' +
       '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
       '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">क्लिनिक</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2"><b>' + last.clinic + '</b></td></tr>' +
+      '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">विशेषज्ञता</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.spec + '</td></tr>' +
+      '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">शहर</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.city + '</td></tr>' +
+      (last.addr ? '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">पता</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.addr + '</td></tr>' : '') +
       '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">डॉक्टर</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.doctor + '</td></tr>' +
       '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">फ़ोन</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.phone + '</td></tr>' +
       (last.email ? '<tr><td style="padding:8px 0;border-bottom:1px solid #e8e5e2;color:#5b665f">ईमेल</td><td style="padding:8px 0;border-bottom:1px solid #e8e5e2">' + last.email + '</td></tr>' : '') +
@@ -945,8 +1083,11 @@ window.SITE = {
         '<div><p style="margin:0 0 6px;font-size:13px;font-weight:700">मरीज़ का QR</p>' + qr + '</div>' +
         '<div><p style="margin:0 0 6px;font-size:13px;font-weight:700">स्टाफ का QR — मरीज़ों को न दें</p>' + qrStaff + '</div>' +
       '</div>' +
-      '<p style="font-size:12.5px;color:#5b665f;line-height:1.6">अगला कदम: यही लिंक खोलें → अपना Google account जोड़ें → “जाँच करें”. ' +
+      '<p style="font-size:12.5px;color:#5b665f;line-height:1.6"><b>यह क्या है:</b> आपके क्लिनिक का record — अभी की हालत <b>Draft</b> (चालू नहीं). ' +
+      'इस फ़ाइल को सँभालकर रखें: यही आपके दोनों QR और लिंक का बैकअप है. इसे किसी भी ब्राउज़र में खोलकर दोबारा देखा जा सकता है, और इसे प्रिंट भी किया जा सकता है.</p>' +
+      '<p style="font-size:12.5px;color:#5b665f;line-height:1.6"><b>अगला कदम:</b> यही लिंक खोलें → अपना Google account जोड़ें → “जाँच करें”. ' +
       'चारों जाँच (calendar पढ़ाई, टेस्ट appointment बनाकर मिटाना, टेस्ट मेल, queue का जवाब) पास होने पर ही यह लिंक “चालू है” कहेगा.</p>' +
+      '<p style="font-size:12px;color:#5b665f;line-height:1.6"><b>ध्यान दें:</b> ये लिंक अभी क्लिनिक और डॉक्टर का नाम URL में रखते हैं. जिसके पास लिंक है वह क्लिनिक का booking पेज खोल सकता है — सार्वजनिक रूप से न डालें.</p>' +
       '</body>';
     var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     var url = URL.createObjectURL(blob);
