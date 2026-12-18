@@ -1193,6 +1193,13 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     activeDoctor: ''
   };
 
+  /* slot की देरी: 5 से 180 मिनट का पूरा नंबर, वरना 20 */
+  function slotClamp(v) {
+    var n = Math.round(Number(v) || 0);
+    if (!n) return 20;
+    return Math.max(5, Math.min(180, n));
+  }
+
   /* ---------------- small helpers ---------------- */
   function pad(n) { return String(n).length < 2 ? '0' + n : String(n); }
   function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -1265,7 +1272,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     autoAdvance: true,
     loading: false,
     view: 'book',
-    demo: { bookings: [], mails: [], blocks: [] },
+    demo: { bookings: [], mails: [], blocks: [], queue: {} },
     last: null
   };
 
@@ -1273,7 +1280,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     var raw = null;
     try { raw = window.localStorage.getItem(KEY); } catch (e) { raw = null; }
     var cfg = JSON.parse(JSON.stringify(DEFAULTS));
-    var demo = { bookings: [], mails: [], blocks: [] };
+    var demo = { bookings: [], mails: [], blocks: [], queue: {} };
     if (raw) {
       try {
         var p = JSON.parse(raw);
@@ -1286,6 +1293,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
           if (p.demo && Array.isArray(p.demo.bookings)) demo.bookings = p.demo.bookings;
           if (p.demo && Array.isArray(p.demo.mails)) demo.mails = p.demo.mails;
           if (p.demo && Array.isArray(p.demo.blocks)) demo.blocks = p.demo.blocks;
+          if (p.demo && p.demo.queue && typeof p.demo.queue === 'object') demo.queue = p.demo.queue;
         }
       } catch (e) { /* keep defaults */ }
     }
@@ -1298,7 +1306,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     cfg.doctors.forEach(function (d, i) {
       if (!d.id) d.id = 'd' + i + Date.now().toString(36);
       if (!Array.isArray(d.windows) || !d.windows.length) d.windows = JSON.parse(JSON.stringify(cfg.windows));
-      if (!d.slotMinutes) d.slotMinutes = cfg.slotMinutes;
+      d.slotMinutes = slotClamp(d.slotMinutes || cfg.slotMinutes);
       if (!d.calendarId) d.calendarId = 'primary';
       if (!d.name) d.name = cfg.doctor;
       if (!d.clinic) d.clinic = d.name;
@@ -1694,7 +1702,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
           if (d.doctor) {
             doc.name = d.doctor.name || doc.name;
             doc.clinic = d.doctor.clinic || doc.clinic;
-            doc.slotMinutes = Number(d.doctor.slotMinutes) || doc.slotMinutes;
+            doc.slotMinutes = slotClamp(d.doctor.slotMinutes || doc.slotMinutes);
             doc.windows = d.doctor.windows || doc.windows;
             if (d.daysAhead) state.cfg.daysAhead = Number(d.daysAhead) || state.cfg.daysAhead;
             if (LINK.on) { state.cfg.clinic = doc.clinic; renderLinkBrand(); }
@@ -2100,17 +2108,36 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
 
       var slotWrap = text('div', 'field');
       slotWrap.style.margin = '0 0 4px';
-      slotWrap.appendChild(text('label', null, 'हर slot (minutes)'));
-      var sel = document.createElement('select');
-      sel.setAttribute('data-f', 'slotMinutes');
+      slotWrap.appendChild(text('label', null, 'हर मरीज़ को कितनी देर (minutes)'));
+      var num = document.createElement('input');
+      num.type = 'number';
+      num.min = '5';
+      num.max = '180';
+      num.step = '1';
+      num.inputMode = 'numeric';
+      num.autocomplete = 'off';
+      num.value = String(slotClamp(d.slotMinutes));
+      num.setAttribute('data-f', 'slotMinutes');
+      slotWrap.appendChild(num);
+      var chips = text('div', 'chips');
+      chips.style.margin = '8px 0 0';
       [10, 15, 20, 30, 45, 60].forEach(function (n) {
-        var o = document.createElement('option');
-        o.value = String(n);
-        o.textContent = n + ' मिनट';
-        if (Number(d.slotMinutes) === n) o.selected = true;
-        sel.appendChild(o);
+        var b = text('button', 'qbtn qbtn-sm', n + ' मिनट');
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          num.value = String(n);
+          var e = card.querySelector('[data-f="slotErr"]');
+          if (e) e.hidden = true;
+          num.focus();
+        });
+        chips.appendChild(b);
       });
-      slotWrap.appendChild(sel);
+      slotWrap.appendChild(chips);
+      slotWrap.appendChild(text('p', 'mini', '5 से 180 मिनट के बीच कोई भी पूरा नंबर — जैसे 25 या 50. slot इसी देरी से बनेंगे और Calendar में उतनी ही देर का appointment जाएगा.'));
+      var slotErr = text('p', 'note', '');
+      slotErr.setAttribute('data-f', 'slotErr');
+      slotErr.hidden = true;
+      slotWrap.appendChild(slotErr);
       card.appendChild(slotWrap);
 
       box.appendChild(card);
@@ -2128,7 +2155,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   }
   function readDocsEditor() {
     var box = el('docsList');
-    if (!box) return;
+    if (!box) return true;
+    var allOk = true;
     Array.prototype.forEach.call(box.querySelectorAll('.doc-card'), function (card) {
       var id = card.getAttribute('data-id');
       var d = docById(id);
@@ -2141,10 +2169,23 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       if (val('mfrom') && val('mto') && minOf(val('mto')) > minOf(val('mfrom'))) w.push({ from: val('mfrom'), to: val('mto') });
       if (val('efrom') && val('eto') && minOf(val('eto')) > minOf(val('efrom'))) w.push({ from: val('efrom'), to: val('eto') });
       d.windows = w.length ? w : JSON.parse(JSON.stringify(state.cfg.windows));
-      d.slotMinutes = parseInt(val('slotMinutes'), 10) || 20;
+      var slotRaw = val('slotMinutes');
+      var slotNum = Number(slotRaw);
+      var slotErrEl = card.querySelector('[data-f="slotErr"]');
+      if (!slotRaw || !isFinite(slotNum) || Math.round(slotNum) !== slotNum || slotNum < 5 || slotNum > 180) {
+        allOk = false;
+        if (slotErrEl) {
+          slotErrEl.textContent = '5 से 180 के बीच पूरा नंबर डालें — अभी "' + slotRaw + '" है. (Enter a whole number of minutes, 5 to 180.)';
+          slotErrEl.hidden = false;
+        }
+      } else {
+        d.slotMinutes = slotNum;
+        if (slotErrEl) slotErrEl.hidden = true;
+      }
       var pv = digitsOf(val('pin')).slice(0, 6);
       d.pin = pv.length >= 4 ? pv : (d.pin || '');
     });
+    return allOk;
   }
 
   function paintGoogleState() {
@@ -2163,7 +2204,10 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     }
   }
   function saveSetup() {
-    readDocsEditor();
+    if (!readDocsEditor()) {
+      toast('slot की देरी ठीक करें: 5 से 180 मिनट के बीच पूरा नंबर.');
+      return;
+    }
     state.cfg.adminEmail = el('sAdmin').value.trim();
     if (el('sAdminKey')) state.cfg.adminKey = el('sAdminKey').value.trim();
     if (el('sRemindOn')) state.cfg.reminderOn = !!el('sRemindOn').checked;
@@ -2562,9 +2606,10 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     renderAdminDocs();
     var adoc = adminDoc();
     el('adminDateLabel').textContent = rangeLabel();
-    el('adminMode').textContent = (state.mode === 'live'
-      ? 'Google Calendar'
-      : 'डेमो मोड — सिर्फ़ इस फ़ोन की bookings') + ' · ' + shortName(adoc.name);
+    var modeBits = [state.mode === 'live' ? 'Google Calendar' : 'डेमो मोड — सिर्फ़ इस फ़ोन की bookings'];
+    if (adoc.clinic && shortName(adoc.clinic) !== shortName(adoc.name)) modeBits.push(shortName(adoc.clinic));
+    if (adoc.name && shortName(adoc.name) !== 'डॉक्टर') modeBits.push(shortName(adoc.name));
+    el('adminMode').textContent = modeBits.join(' · ');
     ['fDay', 'fWeek', 'fAll'].forEach(function (id) {
       el(id).setAttribute('aria-pressed', String(id === 'f' + admin.filter.charAt(0).toUpperCase() + admin.filter.slice(1)));
     });
@@ -2572,13 +2617,21 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
 
     if (state.mode !== 'live') {
       var r = adminRange();
+      var qDay = demoDayView(adoc.id, queueDate());
+      var qStatus = {};
+      (qDay.items || []).forEach(function (it) { qStatus[it.id] = it.status; });
+      var qToken = {};
+      (qDay.items || []).forEach(function (it) { qToken[it.id] = it.token; });
+      admin.day = qDay;
+      paintDayStatus();
       var items = state.demo.bookings
         .filter(function (b) { return b.date >= r.from && b.date <= r.to && (b.doctorId || adoc.id) === adoc.id; })
         .map(function (b) {
           return {
             id: b.id, kind: 'booking', date: b.date, time: b.time,
-            endTime: hhmm(minOf(b.time) + state.cfg.slotMinutes),
-            name: b.name, phone: b.phone, email: b.email || '', reason: b.note || '', title: b.name
+            endTime: hhmm(minOf(b.time) + slotClamp(adoc.slotMinutes)),
+            name: b.name, phone: b.phone, email: b.email || '', reason: b.note || '', title: b.name,
+            status: qStatus[b.id] || 'waiting', token: qToken[b.id] || 0
           };
         });
       (state.demo.blocks || []).filter(function (bl) { return bl.date >= r.from && bl.date <= r.to && (bl.doctorId || adoc.id) === adoc.id; })
@@ -3140,12 +3193,16 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     LINK.day = String(q.get('day') || '').trim();
     state.mode = b ? 'live' : 'demo';
     state.cfg.bridgeUrl = b;
+    var prevDoctor = String(state.cfg.doctor || '').trim();
+    var prevClinic = String(state.cfg.clinic || '').trim();
     state.cfg.doctors = [{
-      id: 'link-' + (code || tok.slice(0, 8)), code: code, token: tok, name: 'डॉक्टर', clinic: '', calendarId: '',
+      id: 'link-' + (code || tok.slice(0, 8)), code: code, token: tok,
+      name: (prevDoctor && prevDoctor.indexOf('शर्मा') === -1) ? prevDoctor : 'डॉक्टर',
+      clinic: (prevClinic && prevClinic.indexOf('शर्मा') === -1) ? prevClinic : '', calendarId: '',
       windows: [], slotMinutes: 20, pin: ''
     }];
     state.cfg.activeDoctor = state.cfg.doctors[0].id;
-    state.cfg.doctors[0].clinic = 'क्लिनिक';
+    if (!state.cfg.doctors[0].clinic) state.cfg.doctors[0].clinic = 'क्लिनिक';
     document.body.classList.add('link-mode');
     renderMode();                 /* इस फ़ोन में पहले से पड़ा कॉन्फ़िग तुरंत हटाएँ */
     if (el('settingsBtn')) el('settingsBtn').style.display = 'none';
@@ -3181,7 +3238,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
         var cur0 = state.cfg.doctors[0];
         cur0.name = (d.doctor && d.doctor.name) || cur0.name;
         cur0.clinic = d.clinic || cur0.clinic;
-        cur0.slotMinutes = Number(d.doctor && d.doctor.slotMinutes) || 20;
+        cur0.slotMinutes = slotClamp(d.doctor && d.doctor.slotMinutes);
         cur0.windows = (d.doctor && d.doctor.windows) || [];
         state.cfg.clinic = cur0.clinic; state.cfg.doctor = cur0.name;
         state.cfg.slotMinutes = cur0.slotMinutes; state.cfg.windows = cur0.windows;
@@ -3196,7 +3253,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       var cur = state.cfg.doctors[0];
       cur.name = doc.name || cur.name;
       cur.clinic = doc.clinic || doc.name || cur.clinic;
-      cur.slotMinutes = Number(doc.slotMinutes) || 20;
+      cur.slotMinutes = slotClamp(doc.slotMinutes);
       cur.windows = doc.windows || [];
       state.cfg.clinic = cur.clinic;
       state.cfg.doctor = cur.name;
@@ -3380,7 +3437,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     return doctors().map(function (d) {
       return {
         code: docCode(d), name: d.name, clinic: d.clinic, calendarId: d.calendarId,
-        slotMinutes: d.slotMinutes, windows: d.windows, pin: d.pin || ''
+        slotMinutes: slotClamp(d.slotMinutes), windows: d.windows, pin: d.pin || ''
       };
     });
   }
@@ -3459,12 +3516,47 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   function statusStop() {
     if (STATUS.timer) { clearTimeout(STATUS.timer); STATUS.timer = null; }
   }
+  function demoStatus() {
+    var doc = curDoc();
+    if (!doc) return null;
+    var date = STATUS.date || istToday();
+    var mine = state.demo.bookings
+      .filter(function (b) { return b.date === date && (b.doctorId || doc.id) === doc.id; })
+      .sort(function (a, b) { return minOf(a.time) - minOf(b.time); });
+    if (!mine.length) return null;
+    var b = mine[mine.length - 1];
+    var day = demoDayView(doc.id, date);
+    var it = null;
+    (day.items || []).forEach(function (x) { if (x.id === b.id) it = x; });
+    var token = it ? it.token : 0;
+    var ahead = (day.items || []).filter(function (x) {
+      return x.token < token && (x.status === 'waiting');
+    }).length;
+    return {
+      token: token, ahead: ahead, status: it ? it.status : 'waiting',
+      paused: !!day.paused, lateMinutes: day.lateMinutes || 0,
+      date: date, time: b.time, doctor: shortName(doc.name)
+    };
+  }
+
   function statusPoll() {
     statusStop();
     if (!STATUS.access) return;
     if (document.hidden) return;                 /* सिर्फ़ दिखती स्क्रीन पर poll */
     if (STATUS.busy) return;
     STATUS.busy = true;
+    if (state.mode !== 'live') {
+      /* डेमो: नंबर और आगे कितने मरीज़ — इस फ़ोन के अपने दिन से */
+      var dq = demoStatus();
+      STATUS.busy = false;
+      STATUS.data = dq;
+      STATUS.err = dq ? '' : 'इस लिंक पर अभी कोई appointment नहीं है. पहले slot चुनकर booking करें — बुक होते ही यहीं नंबर दिखेगा.';
+      STATUS.lastOk = Date.now();
+      renderStatus();
+      statusStop();
+      if (STATUS.access && !document.hidden) STATUS.timer = setTimeout(statusPoll, POLL_MS);
+      return;
+    }
     bridgePost({ action: 'status', code: STATUS.code, t: STATUS.access, date: STATUS.date })
       .then(function (d) {
         STATUS.busy = false;
@@ -3524,7 +3616,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
 
     if (q.paused) {
       card.appendChild(text('p', 'mine-line warn', 'queue अभी रुकी हुई है.'));
-    } else if (q.lateMinutes) {
+    }
+    if (q.lateMinutes) {
       card.appendChild(text('p', 'mine-line warn', 'डॉक्टर अभी ' + q.lateMinutes + ' मिनट लेट चल रहे हैं.'));
     }
     if (q.status !== 'completed' && q.status !== 'cancelled' && q.status !== 'no_show') {
@@ -3571,9 +3664,79 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
     return bridgePost(body);
   }
+  /* ---- demo queue: बिना bridge भी queue असली की तरह चले ---- */
+  function demoDayRec(docId, dateISO) {
+    state.demo.queue = state.demo.queue || {};
+    var k = docId + '|' + dateISO;
+    var r = state.demo.queue[k];
+    if (!r || typeof r !== 'object') r = state.demo.queue[k] = {};
+    if (typeof r.serving !== 'number') r.serving = 0;
+    if (typeof r.lateMinutes !== 'number') r.lateMinutes = 0;
+    r.paused = !!r.paused;
+    if (!r.status || typeof r.status !== 'object') r.status = {};
+    return r;
+  }
+  function demoDayItems(docId, dateISO) {
+    var rec = demoDayRec(docId, dateISO);
+    return state.demo.bookings
+      .filter(function (b) { return b.date === dateISO && (b.doctorId || docId) === docId; })
+      .sort(function (a, b) { return minOf(a.time) - minOf(b.time); })
+      .map(function (b, i) {
+        return { id: b.id, token: i + 1, time: b.time, name: b.name, phone: b.phone,
+                 email: b.email || '', reason: b.note || '', status: rec.status[b.id] || 'waiting' };
+      });
+  }
+  function demoDayView(docId, dateISO) {
+    var rec = demoDayRec(docId, dateISO);
+    var items = demoDayItems(docId, dateISO);
+    var cur = items.filter(function (it) { return it.status === 'in_consultation' || it.status === 'called'; })[0];
+    return { state: 'ok', lateMinutes: rec.lateMinutes, paused: rec.paused,
+             serving: cur ? cur.token : (rec.serving || 0), items: items };
+  }
+  function demoQueueRun(op, extra) {
+    var adoc = docById(admin.docId);
+    var docId = adoc ? adoc.id : (curDoc() || {}).id;
+    var date = queueDate();
+    var rec = demoDayRec(docId, date);
+    var items = demoDayItems(docId, date);
+    var out = { ok: true, day: null };
+    if (op === 'next') {
+      var cur = items.filter(function (it) { return it.status === 'in_consultation' || it.status === 'called'; })[0];
+      var next = items.filter(function (it) { return it.status === 'waiting'; })[0];
+      if (cur) rec.status[cur.id] = 'done';
+      if (next) { rec.status[next.id] = 'in_consultation'; rec.serving = next.token; }
+      out.done = !next;
+    } else if (op === 'pause') {
+      rec.paused = true;
+    } else if (op === 'resume') {
+      rec.paused = false;
+    } else if (op === 'late') {
+      rec.lateMinutes = Math.max(0, Number(extra && extra.minutes) || 0);
+    } else if (op === 'clearLate') {
+      rec.lateMinutes = 0;
+    } else if (op === 'setState') {
+      var id = String(extra && extra.eventId || '');
+      if (id) rec.status[id] = String(extra && extra.state || 'waiting');
+    }
+    out.day = demoDayView(docId, date);
+    saveStore();
+    return Promise.resolve(out);
+  }
+
   function queueRun(op, extra, label) {
     var st = el('adminDayStatus');
     if (st) { st.hidden = false; st.textContent = (label || '') + '…'; }
+    if (state.mode !== 'live') {
+      return demoQueueRun(op, extra).then(function (d) {
+        admin.day = d.day;
+        paintDayStatus();
+        loadAdmin();
+        toast(op === 'next'
+          ? (d.done ? 'सूची पूरी' : ('नंबर #' + (d.day && d.day.serving) + ' बुलाया'))
+          : (label || 'ठीक'));
+        return d;
+      });
+    }
     return queuePost(op, extra).then(function (d) {
       if (d && d.day) admin.day = d.day;
       paintDayStatus();
