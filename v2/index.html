@@ -3899,7 +3899,6 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
      'live' तभी जब जाँच पास हो: bridge जवाब दे, डॉक्टर का calendar लौटाए,
      और कल के खाली समय की पढ़ाई वापस आए. तब तक न हरा निशान, न "चालू". */
 
-  var OPERATOR_WA = '918709277461';
   var PANEL_ASK = false;        /* ?panel=1 — स्टाफ का QR, PIN माँगें */
   var LIVE = { state: 'draft', reason: '', at: 0, calendar: '', checking: false };
 
@@ -3994,7 +3993,6 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     acts.style.cssText = 'display:flex;gap:7px;flex-wrap:wrap';
     if (s === 'live') {
       acts.appendChild(liveBtn('फिर जाँचें', function () { liveTest(true); }, false));
-      acts.appendChild(liveBtn('Om को बताएँ', liveNotifyOperator, false));
     } else {
       acts.appendChild(liveBtn(s === 'draft' ? 'सेटअप खोलें' : 'जाँच करें', function () {
         if (!state.cfg.bridgeUrl) { fillSetup(); openSheet('setupSheet'); return; }
@@ -4101,10 +4099,6 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       });
   }
 
-  function liveNotifyOperator() {
-    var msg = 'CareSetu: ' + shortName(state.cfg.clinic) + ' चालू हो गया — जाँच पास. डॉक्टर: ' + shortName(state.cfg.doctor);
-    try { window.open('https://wa.me/' + OPERATOR_WA + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } catch (e) { /* ignore */ }
-  }
 
   /* ?c=…&n=… — क्लिनिक का अपना लिंक: इस फ़ोन में पहले से सेटअप न हो तो नाम भर दें */
   function prefillFromURL() {
