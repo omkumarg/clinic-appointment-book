@@ -1365,7 +1365,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
   }
 
   /* ---------------- bridge (Google Apps Script) ---------------- */
-  function bridgePost(body) {
+  function bridgePost(body, opts) {
     if (!state.cfg.bridgeUrl) return Promise.reject(new Error('NO_BRIDGE'));
     /* जहाँ code जाता है वहाँ token भी भेजें — bridge token को प्राथमिकता देता है */
     try {
@@ -1375,7 +1375,8 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       }
     } catch (e) { /* ignore */ }
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
+    var waitMs = (opts && opts.timeoutMs) || 25000;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, waitMs) : null;
     return fetch(state.cfg.bridgeUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1570,15 +1571,16 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
 
   function renderMode() {
     /* v7: 'live' सिर्फ़ जाँच पास होने पर — bridge होने भर से नहीं */
-    var live = state.mode === 'live' && (LINK.on || LIVE.state === 'live');
+    var live = LINK.on ? !!state.cfg.bridgeUrl : (state.mode === 'live' && LIVE.state === 'live');
     var doc = curDoc();
     el('clinicName').textContent = doc.clinic;
     var pill = el('modePill');
-    pill.className = 'pill' + (live ? '' : ' demo');
-    pill.firstChild.className = 'dot' + (live ? '' : ' demo');
+    var pillOk = live || LINK.on;   /* मरीज़ के लिंक पर setup की चेतावनी नहीं */
+    pill.className = 'pill' + (pillOk ? '' : ' demo');
+    pill.firstChild.className = 'dot' + (pillOk ? '' : ' demo');
     el('modeText').textContent = live
       ? (LINK.on ? 'Google जुड़ा है' : 'चालू है')
-      : (state.cfg.bridgeUrl ? 'सेटअप — जाँच बाकी' : 'डेमो मोड');
+      : (LINK.on ? 'क्लिनिक से जुड़ा नहीं' : (state.cfg.bridgeUrl ? 'सेटअप — जाँच बाकी' : 'डेमो मोड'));
     var calPill = el('calPill');
     if (live && state.info) {
       calPill.hidden = false;
@@ -1814,8 +1816,14 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     var btn = el('confirmBookBtn');
     btn.disabled = true;
     btn.textContent = 'बुक हो रहा है…';
-    var run = state.mode === 'live' ? bridgePost(bridgeBody) : demoBook(demoPayload);
+    var t0 = Date.now();
+    var tick = setInterval(function () {
+      var s = Math.round((Date.now() - t0) / 1000);
+      if (s >= 8) btn.textContent = 'बुक हो रहा है… ' + s + ' सेकंड (Calendar में जोड़ रहे हैं, रुकें)';
+    }, 2000);
+    var run = state.mode === 'live' ? bridgePost(bridgeBody, { timeoutMs: 90000 }) : demoBook(demoPayload);
     run.then(function (res) {
+      clearInterval(tick);
       btn.disabled = false;
       btn.textContent = 'Booking पक्की करें (Confirm)';
       if (!res.demo) {
@@ -1829,6 +1837,16 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
           saveStore();
         }
       }
+      if (!res.demo && res.access) {
+        var ac = String(res.access).toLowerCase();
+        try { window.localStorage.setItem(KEY + '.access', ac); } catch (e) { /* ignore */ }
+        STATUS.access = ac;
+        STATUS.code = docCode(doc);
+        STATUS.date = when.date;
+        STATUS.data = null;
+        STATUS.rendered = false;
+        STATUS.err = '';
+      }
       state.last = { res: res, p: p, when: when, mails: mails };
       showDone(state.last);
       closeSheet();
@@ -1838,11 +1856,14 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       loadSlots(state.selDate);
       if (state.view === 'day') renderDay();
     }).catch(function (err) {
+      clearInterval(tick);
       btn.disabled = false;
       btn.textContent = 'Booking पक्की करें (Confirm)';
       var noteEl = el('bookNote');
       noteEl.hidden = false;
-      noteEl.textContent = 'Booking नहीं हो पाई: ' + errText(err) + ' — फिर कोशिश करें.';
+      noteEl.textContent = (err && err.message === 'TIMEOUT')
+        ? 'Google से जवाब समय पर नहीं आया. Booking बन गई हो सकती है — “मेरी” खोलकर देखें; वहाँ न दिखे तो काउंटर पर पुष्टि करें.'
+        : 'Booking नहीं हो पाई: ' + errText(err) + ' — फिर कोशिश करें.';
       if (err && err.message === 'SLOT_TAKEN') {
         state.selTime = null;
         renderCta();
@@ -3237,6 +3258,21 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     if (el('clinicName')) el('clinicName').textContent = shortName(doc.clinic || doc.name || '');
     if (el('docLine')) el('docLine').textContent = shortName(doc.name || '');
   }
+  /* पुराने ?d= QR पर एक पंक्ति: यह लिंक बना है पर चालू नहीं — नीचे डेमो booking चलती है */
+  function linkDraftNote() {
+    if (document.getElementById('linkDraftNote')) return;
+    var p = document.createElement('p');
+    p.id = 'linkDraftNote';
+    p.className = 'note';
+    p.style.margin = '0 0 12px';
+    p.textContent = 'यह लिंक बन गया है, अभी चालू नहीं है. (This link is not active yet.) ' +
+      'नीचे समय चुनकर डेमो booking चलती है — Calendar और मेल असली नहीं जाते. ' +
+      'असली appointment के लिए क्लिनिक से नया QR लें.';
+    var chips = el('dateChips');
+    if (chips && chips.parentNode) chips.parentNode.insertBefore(p, chips);
+    else document.body.insertBefore(p, document.body.firstChild);
+  }
+
   function linkFail(msg) {
     var box = el('linkError');
     if (!box) return;
@@ -3314,8 +3350,24 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
         setTimeout(function () { pinSheetOpen(); }, 400);
         return true;
       }
-      linkFail('इस QR में bridge URL नहीं है. क्लिनिक से नया QR लें.');
-      return true;
+      /* bridge के बिना हर मरीज़ लिंक (code हो या token): डेमो स्क्रीन खोलें, dead end नहीं.
+         panel=1 और registry वाला हिस्सा ऊपर ही निपट चुका है. */
+      {
+        /* डेमो स्क्रीन पर घंटे भी चाहिए, वरना grid ख़ाली दिखेगा */
+        var d0 = state.cfg.doctors[0];
+        if (!d0.windows || !d0.windows.length) {
+          d0.windows = (prevWindows.length ? prevWindows : [{ from: '09:00', to: '12:00' }, { from: '17:00', to: '19:00' }]).slice();
+        }
+        state.cfg.windows = d0.windows.slice();
+        state.cfg.slotMinutes = d0.slotMinutes || 20;
+        linkDraftNote();
+        renderLinkBrand();
+        renderDates();
+        renderMode();
+        loadSlots(state.selDate);
+        renderSlots();
+        return true;
+      }
     }
     state.loading = true;
     renderSlots();
@@ -3676,8 +3728,9 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     if (note) note.hidden = true;
     /* लिंक से आए हैं तो चिपकाने वाला डिब्बा दिखाने की ज़रूरत नहीं */
     var paste = el('minePaste'), help = el('mineHelp');
-    if (paste) paste.hidden = !!STATUS.access;
-    if (help) help.hidden = !!STATUS.access;
+    var showPaste = !STATUS.access || !!STATUS.err;
+    if (paste) paste.hidden = !showPaste;
+    if (help) help.hidden = !showPaste;
     if (!STATUS.access) return;
 
     if (!STATUS.data) {
@@ -3993,6 +4046,7 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
     acts.style.cssText = 'display:flex;gap:7px;flex-wrap:wrap';
     if (s === 'live') {
       acts.appendChild(liveBtn('फिर जाँचें', function () { liveTest(true); }, false));
+      acts.appendChild(liveBtn('संदेश कॉपी करें', liveNotifyOperator, false));
     } else {
       acts.appendChild(liveBtn(s === 'draft' ? 'सेटअप खोलें' : 'जाँच करें', function () {
         if (!state.cfg.bridgeUrl) { fillSetup(); openSheet('setupSheet'); return; }
@@ -4099,6 +4153,14 @@ body.printing .backdrop,body.printing .toast,body.printing #linkError{display:no
       });
   }
 
+  function liveNotifyOperator() {
+    var msg = 'CareSetu: ' + shortName(state.cfg.clinic) + ' चालू हो गया — जाँच पास. डॉक्टर: ' + shortName(state.cfg.doctor);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).then(function () { toast('संदेश कॉपी हो गया'); }, function () { toast('कॉपी नहीं हो पाया'); });
+      } else { toast('संदेश तैयार है — कॉपी नहीं हो पाया'); }
+    } catch (e) { /* ignore */ }
+  }
 
   /* ?c=…&n=… — क्लिनिक का अपना लिंक: इस फ़ोन में पहले से सेटअप न हो तो नाम भर दें */
   function prefillFromURL() {
