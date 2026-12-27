@@ -30,11 +30,14 @@ The site is live at https://caresetu-bij.pages.dev/
   - `index.html` - landing page and the clinic link/QR generator. All client-side; the QR encoder is written in plain JavaScript.
   - `doctor.html` - the page for clinics and doctors.
   - `print.html` - printable counter cards.
+  - `c/` - per-clinic pages. `c/index.html` lists them, and each clinic has its own page and QR card under `c/<clinic>/` and `c/<clinic>/qr/`.
 - `v2/` - the app and its backend.
   - `index.html` - booking page, patient status page, staff panel and the one-time setup screen.
   - `clinic-bridge.gs.txt` - the Google Apps Script bridge: Calendar, Gmail and queue state.
   - `google-setup.txt` - step-by-step setup guide, in Hindi.
 - `index.html` - an earlier single-file version of the clinic appointment list, kept for reference. The current app is in `v2/`.
+
+The contents of `site/` are what gets uploaded to Cloudflare Pages, so `site/index.html` is the site root and `site/c/...` is served at `/c/...`.
 
 The Apps Script files are `.txt` because they are copied and pasted into the Apps Script editor.
 
