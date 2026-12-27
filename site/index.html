@@ -537,7 +537,7 @@ window.SITE = {
             <span class="err">ईमेल में @ और डॉट के बाद कुछ लिखा होना चाहिए.</span>
           </div>
           <button class="btn-primary" type="submit">लिंक और QR बनाएँ</button>
-          <p class="fine">इससे अकाउंट नहीं बनता और कोई सर्वर नहीं है — लिंक आपके ही फ़ोन में बनता है और कहीं नहीं भेजा जाता. <b>अपना लिंक और PIN किसी को न दें.</b></p>
+          <p class="fine">इससे अकाउंट नहीं बनता और कोई सर्वर नहीं है — लिंक आपके ही फ़ोन में बनता है. जानकारी भेजने के लिए एक संदेश तैयार होगा — उसे <b>कॉपी करके आपको खुद भेजना होगा</b>: ऐप आपकी तरफ़ से नहीं भेज सकता.</p>
         </form>
 
         <div class="result" id="joinResult" aria-live="polite">
@@ -572,11 +572,15 @@ window.SITE = {
             <button class="btn-line" type="button" id="resCard">कार्ड शीट (मरीज़)</button>
             <button class="btn-line" type="button" id="resRecord">पूरा record (1 फ़ाइल)</button>
           </div>
+          <div class="res-acts">
+            <button class="btn-line" type="button" id="resMsg">संदेश कॉपी करें</button>
+          </div>
+          <p class="linktext" id="resMsgText"></p>
           <p class="res-note">
             <b>क्या बना:</b> आपका अपना लिंक और उसका QR.<br>
             <b>क्या नहीं हुआ:</b> Google नहीं जुड़ा — इसलिए यह अभी चालू नहीं है. ऐप तब तक डेमो में चलता है और booking उसी फ़ोन में रहती है.<br>
             <b>अगला कदम:</b> यही लिंक खोलें → सेटअप में अपना Google account जोड़ें → “जाँच करें”. चारों जाँच पास होने पर ही वह लिंक “चालू है” कहेगा.<br>
-            <b>WhatsApp:</b> जो संदेश खुला है उसे <b>आपको खुद भेजना होगा</b> — ऐप आपकी तरफ़ से नहीं भेज सकता.
+            <b>भेजना:</b> नीचे तैयार संदेश है — “संदेश कॉपी करें” दबाएँ और जहाँ से यह लिंक मिला, वहाँ भेज दें.
           </p>
         </div>
       </div>
@@ -1027,6 +1031,21 @@ window.SITE = {
     last = { clinic: clinic, doctor: doctor, phone: d, email: email, spec: spec, city: city, addr: addr,
              token: token, link: link, staffLink: staffLink };
 
+    /* संदेश तैयार — कॉपी करके भेजने के लिए. कोई नंबर नहीं. */
+    var msg = 'CareSetu: नया क्लिनिक जोड़ना है.\n' +
+      'क्लिनिक: ' + clinic + '\n' +
+      'विशेषज्ञता: ' + spec + '\n' +
+      'शहर: ' + city + '\n' +
+      (addr ? 'पता: ' + addr + '\n' : '') +
+      'डॉक्टर: ' + doctor + '\n' +
+      'फ़ोन: ' + d + '\n' +
+      (email ? 'ईमेल: ' + email + '\n' : '') +
+      'टोकन: ' + token + '\n' +
+      'लिंक: ' + link;
+    last.msg = msg;
+    var msgBox = document.getElementById('resMsgText');
+    if (msgBox) msgBox.textContent = msg;
+
     resQR.innerHTML = window.QR.svg(link, 168);
     resQRStaff.innerHTML = window.QR.svg(staffLink, 168);
     resLink.textContent = link;
@@ -1048,6 +1067,17 @@ window.SITE = {
   }
   document.getElementById('resCopy').addEventListener('click', function () {
     if (last) copyLink(last.link);
+  });
+  document.getElementById('resMsg').addEventListener('click', function () {
+    if (!last || !last.msg) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(last.msg).then(function () { toast('संदेश कॉपी हो गया'); }, function () { toast('कॉपी नहीं हो पाया'); });
+    } else {
+      var t = document.createElement('textarea');
+      t.value = last.msg; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); toast('संदेश कॉपी हो गया'); } catch (err) { toast('कॉपी नहीं हो पाया'); }
+      t.remove();
+    }
   });
   document.getElementById('resCopyStaff').addEventListener('click', function () {
     if (last) copyLink(last.staffLink);
