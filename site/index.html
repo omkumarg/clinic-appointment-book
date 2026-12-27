@@ -22,8 +22,6 @@
 /* एक जगह बदलें — पूरी साइट का नाम और संपर्क यहीं से आते हैं */
 window.SITE = {
   brand: 'CareSetu',
-  whatsapp: '918709277461',
-  email: 'omkumarg571@gmail.com',
   appUrl: (function(){ try { return new URL('v2/', location.href).href.replace(/\/$/, '/'); } catch(e){ return 'v2/'; } })(),
   printUrl: 'print.html'
 };
@@ -317,7 +315,7 @@ window.SITE = {
     <div class="sec-head">
       <p class="kicker">लिंक बनना ≠ चालू होना</p>
       <h2>QR बनते ही क्लिनिक चालू नहीं हो जाता</h2>
-      <p class="sec-sub">पहले एक बात साफ़ कर लें: <b>यह वेबसाइट खुद live है</b> — GitHub पर होस्ट है और अभी चल रही है. नीचे जो तीन हालत हैं वे <b>क्लिनिक के booking सिस्टम</b> की हैं, वेबसाइट की नहीं. “चालू है” क्लिनिक के लिए तभी लिखा जाता है जब चारों जाँच पास हों — उससे पहले कहीं हरा निशान नहीं दिखता.</p>
+      <p class="sec-sub">पहले एक बात साफ़ कर लें: <b>यह वेबसाइट खुद live है</b> — Cloudflare Pages पर होस्ट है और अभी चल रही है. नीचे जो तीन हालत हैं वे <b>क्लिनिक के booking सिस्टम</b> की हैं, वेबसाइट की नहीं. “चालू है” क्लिनिक के लिए तभी लिखा जाता है जब चारों जाँच पास हों — उससे पहले कहीं हरा निशान नहीं दिखता.</p>
     </div>
     <div class="states">
       <div class="st">
@@ -478,10 +476,7 @@ window.SITE = {
           <li>टेंट कार्ड या कार्ड शीट प्रिंट करें और काउंटर पर रख दें.</li>
         </ol>
         <p class="plain-note">
-          सीधे बात करनी हो तो:
-          <a data-wa href="https://wa.me/918709277461" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:underline">WhatsApp</a>
-          या
-          <a data-mail href="mailto:omkumarg571@gmail.com?subject=CareSetu" style="color:var(--teal);text-decoration:underline">ईमेल</a>.
+          क्लिनिक के लिए बात करनी हो तो <a href="doctor.html" style="color:var(--teal);text-decoration:underline">क्लिनिक पेज</a> देखें.
         </p>
       </div>
       <div>
@@ -542,7 +537,7 @@ window.SITE = {
             <span class="err">ईमेल में @ और डॉट के बाद कुछ लिखा होना चाहिए.</span>
           </div>
           <button class="btn-primary" type="submit">लिंक और QR बनाएँ</button>
-          <p class="fine">इससे अकाउंट नहीं बनता और कोई सर्वर नहीं है — लिंक आपके ही फ़ोन में बनता है. जानकारी Om तक पहुँचाने के लिए WhatsApp खुलेगा, पर <b>संदेश आपको खुद भेजना होगा</b>: ऐप आपकी तरफ़ से नहीं भेज सकता.</p>
+          <p class="fine">इससे अकाउंट नहीं बनता और कोई सर्वर नहीं है — लिंक आपके ही फ़ोन में बनता है और कहीं नहीं भेजा जाता. <b>अपना लिंक और PIN किसी को न दें.</b></p>
         </form>
 
         <div class="result" id="joinResult" aria-live="polite">
@@ -908,10 +903,6 @@ window.SITE = {
     if (S.brand) n.textContent = S.brand;
   });
   if (S.brand) document.title = S.brand + ' — QR से appointment, टोकन से queue';
-  var wa = document.querySelector('[data-wa]');
-  if (wa && S.whatsapp) wa.href = 'https://wa.me/' + S.whatsapp + '?text=' + encodeURIComponent('नमस्ते, CareSetu के बारे में बात करनी है.');
-  var ml = document.querySelector('[data-mail]');
-  if (ml && S.email) ml.href = 'mailto:' + S.email + '?subject=' + encodeURIComponent('CareSetu');
   var al = document.querySelector('[data-app-link]');
   if (al && S.appUrl) al.href = S.appUrl;
   var fr = document.querySelector('[data-app-src]');
@@ -1035,21 +1026,6 @@ window.SITE = {
                            phone: d, email: email, at: new Date().toISOString() });
     last = { clinic: clinic, doctor: doctor, phone: d, email: email, spec: spec, city: city, addr: addr,
              token: token, link: link, staffLink: staffLink };
-
-    /* WhatsApp to Om — synchronously, so the browser allows the tab */
-    var msg = 'CareSetu: नया क्लिनिक जोड़ना है.\n' +
-      'क्लिनिक: ' + clinic + '\n' +
-      'विशेषज्ञता: ' + spec + '\n' +
-      'शहर: ' + city + '\n' +
-      (addr ? 'पता: ' + addr + '\n' : '') +
-      'डॉक्टर: ' + doctor + '\n' +
-      'फ़ोन: ' + d + '\n' +
-      (email ? 'ईमेल: ' + email + '\n' : '') +
-      'टोकन: ' + token + '\n' +
-      'लिंक: ' + link;
-    if (S.whatsapp) {
-      try { window.open('https://wa.me/' + S.whatsapp + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } catch (err) { /* ignore */ }
-    }
 
     resQR.innerHTML = window.QR.svg(link, 168);
     resQRStaff.innerHTML = window.QR.svg(staffLink, 168);
